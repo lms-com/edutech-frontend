@@ -79,6 +79,7 @@ export interface Course {
   /** PUBLISHED / PENDING / DRAFT / REJECTED tuỳ enum phía backend. */
   status: string;
   rejectionNote?: string;
+  overrideCommissionRate?: number;
 }
 
 export interface Certificate {

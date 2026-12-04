@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type { PortalType, NotificationItem } from '../../types';
 import { NotificationPopover } from './NotificationPopover';
 import { useAuthStore } from '../../stores/useAuthStore';
@@ -20,6 +21,7 @@ import {
   ShieldCheck,
   HelpCircle,
   Sparkles,
+  User as UserIcon,
 } from 'lucide-react';
 import { UserSecuritySettingsModal } from '../security/UserSecuritySettingsModal';
 import { UserGuideModal } from './UserGuideModal';
@@ -50,6 +52,7 @@ export const Header: React.FC<HeaderProps> = ({
   onSelectNotification,
   onOpenAuthModal
 }) => {
+  const navigate = useNavigate();
   const { user, isAuthenticated, logout } = useAuthStore();
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [fingerprint, setFingerprint] = useState<string>('');
@@ -252,6 +255,20 @@ export const Header: React.FC<HeaderProps> = ({
                     >
                       <BookOpen className="w-4 h-4 text-[#2563eb]" />
                       Trang Học viên
+                    </button>
+                    <button
+                      onClick={() => { setProfileDropdownOpen(false); navigate('/my-learning'); }}
+                      className="w-full px-4 py-2 text-left text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 transition cursor-pointer"
+                    >
+                      <GraduationCap className="w-4 h-4 text-blue-600" />
+                      Khóa học của tôi
+                    </button>
+                    <button
+                      onClick={() => { setProfileDropdownOpen(false); navigate('/profile'); }}
+                      className="w-full px-4 py-2 text-left text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 transition cursor-pointer"
+                    >
+                      <UserIcon className="w-4 h-4 text-slate-600" />
+                      Hồ sơ & Thiết bị
                     </button>
                     {onOpenOrderHistory && (
                       <button

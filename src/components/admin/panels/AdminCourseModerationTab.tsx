@@ -32,6 +32,27 @@ export const AdminCourseModerationTab: React.FC<AdminCourseModerationTabProps> =
   const [actionLoading, setActionLoading] = useState(false);
   const [rejectingCourseId, setRejectingCourseId] = useState<string | null>(null);
   const [rejectionNote, setRejectionNote] = useState('');
+  const [commissionInputs, setCommissionInputs] = useState<Record<string, string>>({});
+
+  const handleSaveCommission = async (courseId: string, fallbackRate?: number) => {
+    const raw = commissionInputs[courseId] ?? String(Math.round((fallbackRate ?? 0.2) * 100));
+    const percent = Number(raw);
+    if (Number.isNaN(percent) || percent < 0 || percent > 100) {
+      onError('Tỷ lệ hoa hồng phải nằm trong khoảng 0% đến 100%.');
+      return;
+    }
+    setActionLoading(true);
+    onError(null);
+    try {
+      await courseApi.updateCourseCommission(courseId, Number((percent / 100).toFixed(2)));
+      onSuccess(`Đã cập nhật hoa hồng (${percent}%) cho khóa học ${courseId}.`);
+      await onReloadCourses();
+    } catch (err: any) {
+      onError(err?.message || 'Không cập nhật được hoa hồng.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
 
   const handleApproveCourse = async (courseId: string) => {
     setActionLoading(true);
@@ -102,6 +123,7 @@ export const AdminCourseModerationTab: React.FC<AdminCourseModerationTabProps> =
                   <th className="p-3">Khóa học</th>
                   <th className="p-3">Giảng viên</th>
                   <th className="p-3">Giá đề xuất</th>
+                  <th className="p-3">Hoa hồng sàn (%)</th>
                   <th className="p-3">Trạng thái</th>
                   <th className="p-3 text-right">Thao tác thẩm định</th>
                 </tr>
@@ -121,6 +143,28 @@ export const AdminCourseModerationTab: React.FC<AdminCourseModerationTabProps> =
                     <td className="p-3 text-slate-700">{c.instructor?.name || 'Giảng viên'}</td>
                     <td className="p-3 font-bold text-slate-900">
                       {formatVND(c.price)}
+                    </td>
+                    <td className="p-3">
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          step={1}
+                          value={commissionInputs[c.id] ?? String(Math.round((c.overrideCommissionRate ?? 0.2) * 100))}
+                          onChange={(e) => setCommissionInputs(prev => ({ ...prev, [c.id]: e.target.value }))}
+                          className="w-16 px-2 py-1 rounded-lg border border-slate-300 text-xs font-mono text-slate-800 focus:outline-none focus:border-blue-500"
+                          aria-label={`Hoa hồng khóa học ${c.title}`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void handleSaveCommission(c.id, c.overrideCommissionRate)}
+                          disabled={actionLoading}
+                          className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-blue-600 text-white text-[11px] font-bold transition disabled:opacity-50 cursor-pointer"
+                        >
+                          Lưu
+                        </button>
+                      </div>
                     </td>
                     <td className="p-3">
                       <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${

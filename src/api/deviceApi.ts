@@ -9,6 +9,12 @@ export interface UserDeviceItem {
 }
 
 export const deviceApi = {
+  // Lấy danh sách thiết bị đang đăng nhập của chính người dùng
+  getMyDevices: async (): Promise<UserDeviceItem[]> => {
+    const res = await axiosClient.get<ApiEnvelope<UserDeviceItem[]>>('/iam-service/api/v1/user/me/devices');
+    return unwrap(res) || [];
+  },
+
   // Lấy danh sách thiết bị đang hoạt động trên hệ thống (dành cho Admin)
   getAdminDevices: async (search?: string, currentFingerprint?: string): Promise<DeviceSession[]> => {
     const res = await axiosClient.get<ApiEnvelope<AdminDeviceResponseDto[]>>('/iam-service/api/v1/admin/devices', {

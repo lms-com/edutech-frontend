@@ -19,7 +19,6 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  GraduationCap,
   TrendingUp,
 } from 'lucide-react';
 
@@ -157,65 +156,110 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
   return (
     <div className="space-y-10 pb-16">
       {/* 1. HIGH-END CINEMATIC HERO BANNER */}
-      <div className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-slate-950 via-[#0a1128] to-slate-900 text-white p-7 md:p-12 border border-slate-800 shadow-[0_20px_50px_rgba(15,23,42,0.3)]">
-        {/* Glow Spheres */}
-        <div className="absolute top-0 right-1/4 w-96 h-96 bg-indigo-500/15 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 right-0 w-80 h-80 bg-blue-500/10 rounded-full blur-2xl pointer-events-none" />
-        
-        <div className="relative z-10 max-w-3xl space-y-4">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/15 text-indigo-300 text-xs font-semibold border border-indigo-400/20 backdrop-blur-md shadow-inner">
-            <Sparkles className="w-3.5 h-3.5 text-indigo-400 animate-pulse" />
-            <span>Nền tảng Đào tạo Chuyên sâu Chuẩn Doanh Nghiệp 2026</span>
+      <section className="relative rounded-3xl overflow-hidden bg-[#060b19] text-white p-7 md:p-11 border border-slate-800/90 shadow-[0_24px_60px_rgba(6,11,25,0.38)]">
+        {/* Editorial 3D Hero Backdrop */}
+        <img
+          src="/images/hero-banner.jpg"
+          alt="Kiến trúc hệ thống đám mây và nền tảng học tập EduTech"
+          className="absolute inset-0 w-full h-full object-cover object-right opacity-85 select-none pointer-events-none"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#060b19] via-[#060b19]/90 to-[#060b19]/35 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#060b19]/80 via-transparent to-[#060b19]/25 pointer-events-none" />
+
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-7 space-y-4">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/15 text-indigo-200 text-xs font-semibold border border-indigo-400/25 backdrop-blur-md">
+              <Sparkles className="w-3.5 h-3.5 text-sky-400" />
+              <span>Nền tảng Đào tạo Chuyên sâu Chuẩn Doanh Nghiệp 2026</span>
+            </div>
+
+            <h1 className="text-3xl md:text-5xl font-black tracking-tight leading-[1.12] text-white text-balance">
+              Nâng tầm Kỹ năng Lập trình &amp;{' '}
+              <span className="bg-gradient-to-r from-sky-300 via-indigo-200 to-emerald-300 bg-clip-text text-transparent">
+                Kiến trúc Hệ thống Đám mây
+              </span>
+            </h1>
+
+            <p className="text-sm md:text-base text-slate-300 leading-relaxed font-normal max-w-xl text-pretty">
+              Học tập qua video HLS phân giải thích ứng (ABR), thực hành dự án phân tán microservices thực tế, kiểm tra năng lực chấm điểm tự động và nhận chứng chỉ số hóa xác thực QR.
+            </p>
+
+            {/* Quick Metrics Pillars */}
+            <div className="pt-1 flex flex-wrap items-center gap-2.5 text-xs text-slate-200">
+              <div className="flex items-center gap-1.5 bg-white/8 border border-white/15 px-3 py-1.5 rounded-lg backdrop-blur-md">
+                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                <span>Bảo mật AES-128 HLS</span>
+              </div>
+              <div className="flex items-center gap-1.5 bg-white/8 border border-white/15 px-3 py-1.5 rounded-lg backdrop-blur-md">
+                <Award className="w-4 h-4 text-amber-400" />
+                <span>Chứng chỉ số QR độc bản</span>
+              </div>
+              <div className="flex items-center gap-1.5 bg-white/8 border border-white/15 px-3 py-1.5 rounded-lg backdrop-blur-md">
+                <TrendingUp className="w-4 h-4 text-sky-400" />
+                <span>Giảng viên chuyên gia</span>
+              </div>
+            </div>
+
+            {featuredCourse && (
+              <div className="pt-2 flex flex-wrap items-center gap-3">
+                <button
+                  onClick={() => onSelectCourse(featuredCourse)}
+                  className="group inline-flex items-center gap-3 px-6 py-3 rounded-full bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white text-xs md:text-sm font-bold shadow-lg shadow-indigo-950/50 transition-all duration-200 cursor-pointer"
+                >
+                  <PlayCircle className="w-4 h-4 text-white group-hover:scale-110 transition-transform" />
+                  <span>Khám phá khóa học tiêu biểu</span>
+                  <span className="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center text-xs group-hover:translate-x-0.5 transition-transform">
+                    →
+                  </span>
+                </button>
+              </div>
+            )}
           </div>
 
-          <h1 className="text-3xl md:text-5xl font-black tracking-tight leading-[1.15] text-white">
-            Nâng tầm Kỹ năng Lập trình & <br className="hidden sm:inline" />
-            <span className="bg-gradient-to-r from-indigo-300 via-sky-300 to-emerald-300 bg-clip-text text-transparent">
-              Kiến trúc Hệ thống Đám mây
-            </span>
-          </h1>
-
-          <p className="text-sm md:text-base text-slate-300 leading-relaxed font-normal max-w-2xl">
-            Học tập qua video HLS phân giải thích ứng, thực hành dự án phân tán microservices thực tế, kiểm tra năng lực qua hệ thống chấm điểm tự động và nhận chứng chỉ số hóa xác thực QR.
-          </p>
-
-          {/* Quick Metrics Pillars */}
-          <div className="pt-2 pb-1 flex flex-wrap items-center gap-4 text-xs text-slate-300">
-            <div className="flex items-center gap-1.5 bg-white/5 border border-white/10 px-3 py-1.5 rounded-lg backdrop-blur-xs">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>Bảo mật AES-128 HLS</span>
-            </div>
-            <div className="flex items-center gap-1.5 bg-white/5 border border-white/10 px-3 py-1.5 rounded-lg backdrop-blur-xs">
-              <Award className="w-4 h-4 text-amber-400" />
-              <span>Chứng chỉ số QR độc bản</span>
-            </div>
-            <div className="flex items-center gap-1.5 bg-white/5 border border-white/10 px-3 py-1.5 rounded-lg backdrop-blur-xs">
-              <TrendingUp className="w-4 h-4 text-sky-400" />
-              <span>Giảng viên chuyên gia</span>
-            </div>
-          </div>
-
+          {/* Right Spotlight Preview Card (Asymmetric Editorial Balance) */}
           {featuredCourse && (
-            <div className="pt-3 flex flex-wrap items-center gap-3">
-              <button
+            <div className="hidden lg:block lg:col-span-5">
+              <div
                 onClick={() => onSelectCourse(featuredCourse)}
-                className="group inline-flex items-center gap-3 px-6 py-3 rounded-full bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white text-xs md:text-sm font-bold shadow-lg shadow-indigo-500/25 transition-all duration-300 hover:scale-[1.02] cursor-pointer"
+                className="group bg-slate-900/75 hover:bg-slate-900/90 backdrop-blur-xl rounded-2xl border border-white/15 hover:border-sky-400/40 overflow-hidden shadow-2xl transition-all duration-300 hover:-translate-y-1 cursor-pointer"
               >
-                <PlayCircle className="w-4 h-4 text-white group-hover:scale-110 transition-transform" />
-                <span>Khám phá khóa học tiêu biểu</span>
-                <span className="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center text-xs group-hover:translate-x-0.5 transition-transform">
-                  →
-                </span>
-              </button>
+                <div className="relative aspect-video overflow-hidden bg-slate-950">
+                  <CourseThumbnail
+                    src={featuredCourse.thumbnail}
+                    alt={featuredCourse.title}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent" />
+                  <span className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-emerald-500/90 text-slate-950 text-[10px] font-black uppercase tracking-wider">
+                    Khóa học nổi bật
+                  </span>
+                  <span className="absolute bottom-3 right-3 w-9 h-9 rounded-full bg-white/95 text-indigo-600 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                    <PlayCircle className="w-5 h-5" />
+                  </span>
+                </div>
+                <div className="p-4 space-y-2">
+                  {featuredCourse.category && (
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-sky-300">
+                      {featuredCourse.category}
+                    </span>
+                  )}
+                  <h2 className="text-sm font-bold text-white line-clamp-2 leading-snug group-hover:text-sky-200 transition-colors">
+                    {featuredCourse.title}
+                  </h2>
+                  <div className="pt-2 border-t border-white/10 flex items-center justify-between text-xs">
+                    <span className="font-black text-emerald-300 tabular-nums">
+                      {featuredCourse.price > 0 ? formatVND(featuredCourse.price) : 'Miễn phí'}
+                    </span>
+                    <span className="text-slate-300 font-semibold group-hover:text-white inline-flex items-center gap-1">
+                      Xem lộ trình <ChevronRight className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
         </div>
-
-        {/* Ambient Decorative Graphic */}
-        <div className="absolute -right-8 -bottom-8 opacity-10 pointer-events-none hidden md:flex items-center justify-center">
-          <GraduationCap className="w-80 h-80 text-white" />
-        </div>
-      </div>
+      </section>
 
       {/* 2. KHÓA HỌC CỦA TÔI (MY ACTIVE ENROLLMENTS) */}
       {(enrollmentsLoading || myCourses.length > 0) && (
@@ -575,7 +619,7 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
                     <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
                       <div>
                         <span className="text-[10px] text-slate-400 block font-medium">Học phí</span>
-                        <span className="text-sm md:text-base font-black text-slate-900">
+                        <span className="text-sm md:text-base font-black text-slate-900 tabular-nums">
                           {course.price > 0 ? formatVND(course.price) : 'Miễn phí'}
                         </span>
                       </div>

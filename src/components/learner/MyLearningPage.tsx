@@ -64,25 +64,32 @@ export const MyLearningPage: React.FC<MyLearningPageProps> = ({
 
   return (
     <div className="space-y-8 pb-16">
-      <div className="bg-white rounded-3xl border border-slate-200/80 p-6 md:p-8 shadow-2xs flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold">
-            <Sparkles className="w-3.5 h-3.5" />
+      <section className="relative rounded-3xl overflow-hidden bg-[#070d1f] text-white border border-slate-800 p-6 md:p-8 shadow-xl flex flex-col md:flex-row md:items-center md:justify-between gap-5">
+        <img
+          src="/images/hero-banner.jpg"
+          alt="Không gian học tập cá nhân EduTech"
+          className="absolute inset-0 w-full h-full object-cover object-right opacity-55 select-none pointer-events-none"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#070d1f] via-[#070d1f]/90 to-[#070d1f]/40 pointer-events-none" />
+
+        <div className="relative z-10 space-y-1.5 max-w-xl">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-400/15 border border-sky-300/25 text-sky-200 text-[11px] font-bold">
+            <Sparkles className="w-3.5 h-3.5 text-sky-300" />
             Không gian học tập cá nhân
           </div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Khóa học của tôi</h1>
-          <p className="text-xs text-slate-500">
+          <h1 className="text-2xl md:text-3xl font-black text-white tracking-tight">Khóa học của tôi</h1>
+          <p className="text-xs md:text-sm text-slate-300">
             Theo dõi tiến độ học tập, tiếp tục bài giảng đang dở và xem chứng chỉ số hóa bạn đã đạt được.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="relative z-10 flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={onOpenOrderHistory}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-white/15 bg-white/10 hover:bg-white/20 backdrop-blur-md text-white text-xs font-bold transition cursor-pointer"
           >
-            <ShoppingBag className="w-3.5 h-3.5 text-amber-500" />
+            <ShoppingBag className="w-3.5 h-3.5 text-amber-300" />
             Lịch sử đơn hàng
           </button>
           <button
@@ -94,7 +101,7 @@ export const MyLearningPage: React.FC<MyLearningPageProps> = ({
             Khám phá thêm khóa học
           </button>
         </div>
-      </div>
+      </section>
 
       {/* Bộ lọc trạng thái học tập */}
       <div className="flex flex-wrap items-center gap-2">

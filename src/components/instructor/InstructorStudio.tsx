@@ -11,12 +11,14 @@ import { securityApi } from '../../api/securityApi';
 import { FinancialPinModal } from '../security/FinancialPinModal';
 import { UserSecuritySettingsModal } from '../security/UserSecuritySettingsModal';
 import { LessonAttachmentsModal } from './LessonAttachmentsModal';
+import { QuizBuilderModal } from './QuizBuilderModal';
 import { StudioCurriculumTab } from './studio/StudioCurriculumTab';
 import { StudioSettingsTab } from './studio/StudioSettingsTab';
 import { StudioAnalyticsTab } from './studio/StudioAnalyticsTab';
 import { StudioUploadTab } from './studio/StudioUploadTab';
 import { StudioPayoutsTab } from './studio/StudioPayoutsTab';
 import { StudioPromotionsTab } from './studio/StudioPromotionsTab';
+import { StudioStudentsTab } from './studio/StudioStudentsTab';
 import {
   AlertCircle,
   AlertTriangle,
@@ -31,6 +33,7 @@ import {
   Sparkles,
   Tag,
   UploadCloud,
+  Users,
   Wallet,
 } from 'lucide-react';
 
@@ -52,11 +55,12 @@ const STATUS_CONFIG: Record<string, { label: string; badge: string }> = {
   REJECTED: { label: 'Bị từ chối', badge: 'bg-rose-100 text-rose-900 border-rose-300' },
 };
 
-type StudioTabId = 'curriculum' | 'settings' | 'dashboard' | 'upload' | 'payouts' | 'promotions';
+type StudioTabId = 'curriculum' | 'settings' | 'students' | 'dashboard' | 'upload' | 'payouts' | 'promotions';
 
 const STUDIO_TABS: { id: StudioTabId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'curriculum', label: 'Soạn giáo trình (Curriculum)', icon: Layers },
   { id: 'settings', label: 'Cài đặt khóa học', icon: Settings },
+  { id: 'students', label: 'Học viên & Tiến độ', icon: Users },
   { id: 'dashboard', label: 'Thống kê & Doanh thu KPI', icon: BarChart3 },
   { id: 'promotions', label: 'Mã giảm giá & Voucher', icon: Tag },
   { id: 'upload', label: 'Upload Video MinIO (HLS)', icon: UploadCloud },
@@ -79,6 +83,7 @@ export const InstructorStudio: React.FC<InstructorStudioProps> = ({
   const [sections, setSections] = useState<CourseSection[]>(initialCourse.sections || []);
   const sectionInputRef = useRef<HTMLInputElement>(null);
   const [attachmentModalLesson, setAttachmentModalLesson] = useState<{ id: string; title: string } | null>(null);
+  const [quizModalTarget, setQuizModalTarget] = useState<{ id: string; title: string } | null>(null);
 
   // Video Preview & Target Lesson State (shared between Curriculum & Upload tabs)
   const [selectedTargetLessonId, setSelectedTargetLessonId] = useState<string>('');
@@ -377,6 +382,7 @@ export const InstructorStudio: React.FC<InstructorStudioProps> = ({
             setActiveTab('upload');
           }}
           onOpenAttachments={(id, title) => setAttachmentModalLesson({ id, title })}
+          onOpenQuizBuilder={(id, title) => setQuizModalTarget({ id, title })}
         />
       )}
 
@@ -388,6 +394,10 @@ export const InstructorStudio: React.FC<InstructorStudioProps> = ({
           onError={(msg) => setCurriculumError(msg)}
           onClearError={() => setCurriculumError(null)}
         />
+      )}
+
+      {activeTab === 'students' && (
+        <StudioStudentsTab courseId={currentCourse.id} />
       )}
 
       {activeTab === 'dashboard' && (
@@ -457,6 +467,14 @@ export const InstructorStudio: React.FC<InstructorStudioProps> = ({
         onClose={() => setAttachmentModalLesson(null)}
         lessonId={attachmentModalLesson?.id || ''}
         lessonTitle={attachmentModalLesson?.title || ''}
+      />
+
+      <QuizBuilderModal
+        isOpen={!!quizModalTarget}
+        onClose={() => setQuizModalTarget(null)}
+        lessonId={quizModalTarget?.id || ''}
+        lessonTitle={quizModalTarget?.title || ''}
+        onSaved={() => showSuccess('Đã cập nhật câu hỏi bài kiểm tra.')}
       />
 
       {previewModalOpen && (

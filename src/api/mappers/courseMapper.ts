@@ -94,6 +94,7 @@ export interface AnswerResponseDto {
 export interface QuestionResponseDto {
   id: string;
   questionText: string;
+  explanation?: string | null;
   orderIndex?: number;
   answers?: AnswerResponseDto[];
 }
@@ -157,6 +158,7 @@ export const mapCourse = (dto: CourseResponseDto): Course => ({
   sections: [],
   status: dto.status ?? '',
   rejectionNote: dto.rejectionNote,
+  overrideCommissionRate: dto.overrideCommissionRate,
 });
 
 export const mapCategory = (dto: CategoryResponseDto): {

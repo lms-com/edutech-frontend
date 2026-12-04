@@ -170,8 +170,21 @@ const getQuizAttempts = async (enrollmentId: string, quizId: string): Promise<Qu
   return unwrap(res);
 };
 
+const getCourseEnrollments = async (
+  courseId: string,
+  page = 0,
+  size = 15,
+): Promise<PageResult<EnrollmentDto>> => {
+  const res = await axiosClient.get<ApiEnvelope<PageDto<EnrollmentDto>>>(
+    `${ENROLLMENT_BASE}/enrollments/courses/${courseId}`,
+    { params: { page, size } },
+  );
+  return unwrapPage(res);
+};
+
 export const enrollmentApi = {
   getMyEnrollments,
+  getCourseEnrollments,
   enrollInFreeCourse,
   findMyEnrollmentForCourse,
   getEnrollmentProgress,

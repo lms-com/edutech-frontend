@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Course, Lesson, Quiz } from '../../types';
+import { Course, Lesson, Quiz, QuizQuestion } from '../../types';
 import { VideoPlayer } from '../player/VideoPlayer';
 import { QuizModal } from '../quiz/QuizModal';
 import { 
@@ -9,6 +9,7 @@ import {
   Heart, Reply, Trash2, CornerDownRight, RefreshCw, User, Star, X
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import courseApi from '../../api/courseApi';
 import enrollmentApi, { type EnrollmentDto } from '../../api/enrollmentApi';
 import commentApi, { type LessonCommentItem } from '../../api/commentApi';
 import { lessonAttachmentApi, type LessonAttachmentItem } from '../../api/lessonAttachmentApi';
@@ -65,6 +66,34 @@ export const LearningRoom: React.FC<LearningRoomProps> = ({
   const [activeTab, setActiveTab] = useState<'overview' | 'resources' | 'qa'>('overview');
   const [activeQuiz, setActiveQuiz] = useState<Quiz | null>(null);
   const [passedQuizIds, setPassedQuizIds] = useState<string[]>([]);
+  const [quizLoadingId, setQuizLoadingId] = useState<string | null>(null);
+  const [quizLoadError, setQuizLoadError] = useState<string | null>(null);
+  const [loadedQuizQuestions, setLoadedQuizQuestions] = useState<Record<string, QuizQuestion[]>>({});
+
+  const handleOpenQuiz = async (quiz: Quiz) => {
+    if (previewMode) return;
+    setQuizLoadError(null);
+    const cached = loadedQuizQuestions[quiz.id];
+    if (quiz.questions.length > 0) {
+      setActiveQuiz(quiz);
+      return;
+    }
+    if (cached) {
+      setActiveQuiz({ ...quiz, questions: cached });
+      return;
+    }
+    setQuizLoadingId(quiz.id);
+    try {
+      const questions = await courseApi.getQuizQuestions(quiz.id);
+      setLoadedQuizQuestions(prev => ({ ...prev, [quiz.id]: questions }));
+      setActiveQuiz({ ...quiz, questions });
+    } catch (err) {
+      console.error('Không tải được câu hỏi quiz:', err);
+      setQuizLoadError('Không tải được câu hỏi bài kiểm tra. Vui lòng thử lại.');
+    } finally {
+      setQuizLoadingId(null);
+    }
+  };
 
   // Q&A Comments State
   const [comments, setComments] = useState<LessonCommentItem[]>([]);
@@ -1142,34 +1171,50 @@ export const LearningRoom: React.FC<LearningRoomProps> = ({
 
                         {/* Quiz Item at end of section */}
                         {section.quiz && (() => {
-                          const isQuizPassed = passedQuizIds.includes(section.quiz!.id);
+                          const quizItem = section.quiz!;
+                          const isQuizPassed = passedQuizIds.includes(quizItem.id);
+                          const questionCount = quizItem.questions.length || loadedQuizQuestions[quizItem.id]?.length || 0;
+                          const isLoadingQuiz = quizLoadingId === quizItem.id;
                           return (
-                            <div
-                              onClick={() => { if (!previewMode) setActiveQuiz(section.quiz!); }}
-                              className={`px-3 py-2.5 flex items-center justify-between gap-3 transition-colors bg-amber-950/20 hover:bg-amber-900/30 border-l-4 ${previewMode ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'} ${
-                                isQuizPassed ? 'border-emerald-500' : 'border-amber-500'
-                              }`}
-                            >
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <HelpCircle className={`w-4 h-4 shrink-0 ${
-                                  isQuizPassed ? 'text-emerald-400' : 'text-amber-400'
-                                }`} />
-                                <div className="truncate">
-                                  <p className="text-xs font-bold text-amber-200 truncate">
-                                    {section.quiz.title}
-                                  </p>
-                                  <span className="text-[10px] text-amber-400 font-semibold">
-                                    {section.quiz.questions.length > 0
-                                      ? `${section.quiz.questions.length} câu hỏi`
-                                      : 'Chưa có câu hỏi'}
-                                    {isQuizPassed && ' • Đã đạt'}
-                                  </span>
+                            <div>
+                              <div
+                                onClick={() => { if (!previewMode && !isLoadingQuiz) void handleOpenQuiz(quizItem); }}
+                                className={`px-3 py-2.5 flex items-center justify-between gap-3 transition-colors bg-amber-950/20 hover:bg-amber-900/30 border-l-4 ${previewMode || isLoadingQuiz ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'} ${
+                                  isQuizPassed ? 'border-emerald-500' : 'border-amber-500'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  {isLoadingQuiz ? (
+                                    <Loader2 className="w-4 h-4 shrink-0 text-amber-400 animate-spin" />
+                                  ) : (
+                                    <HelpCircle className={`w-4 h-4 shrink-0 ${
+                                      isQuizPassed ? 'text-emerald-400' : 'text-amber-400'
+                                    }`} />
+                                  )}
+                                  <div className="truncate">
+                                    <p className="text-xs font-bold text-amber-200 truncate">
+                                      {quizItem.title}
+                                    </p>
+                                    <span className="text-[10px] text-amber-400 font-semibold">
+                                      {isLoadingQuiz
+                                        ? 'Đang tải câu hỏi...'
+                                        : questionCount > 0
+                                          ? `${questionCount} câu hỏi`
+                                          : 'Bấm để làm bài kiểm tra'}
+                                      {isQuizPassed && ' • Đã đạt'}
+                                    </span>
+                                  </div>
                                 </div>
-                              </div>
 
-                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500 text-slate-950 shrink-0">
-                                {isQuizPassed ? 'Xem lại' : 'Làm Quiz'}
-                              </span>
+                                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500 text-slate-950 shrink-0">
+                                  {isLoadingQuiz ? 'Đang tải' : isQuizPassed ? 'Xem lại' : 'Làm Quiz'}
+                                </span>
+                              </div>
+                              {quizLoadError && (
+                                <p className="px-3 py-1.5 text-[11px] text-rose-400 bg-rose-950/30 border-l-4 border-rose-500">
+                                  {quizLoadError}
+                                </p>
+                              )}
                             </div>
                           );
                         })()}

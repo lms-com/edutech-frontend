@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 
 import { Play, Pause, Volume2, VolumeX, Maximize2, ShieldCheck, CheckCircle2, Sparkles, Video, AlertCircle, Loader2, MonitorX, RefreshCw } from 'lucide-react';
 
-import Hls from 'hls.js';
+import type Hls from 'hls.js';
 
 import courseApi from '../../api/courseApi';
 
@@ -65,6 +65,10 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const [isMuted, setIsMuted] = useState(false);
 
   const [playbackRate, setPlaybackRate] = useState(1);
+
+  const [qualityLevels, setQualityLevels] = useState<{ index: number; label: string }[]>([]);
+
+  const [selectedQuality, setSelectedQuality] = useState<number>(-1);
 
   const [progressPercent, setProgressPercent] = useState(0);
 
@@ -353,122 +357,95 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   // 1. Khởi tạo phát luồng HLS (.m3u8) với Hls.js hoặc fallback native/mp4
 
   useEffect(() => {
-
     const video = videoRef.current;
-
     if (!video || !resolvedVideoUrl) return;
 
-
+    let cancelled = false;
 
     // Hủy phiên HLS cũ nếu đang chạy
-
     if (hlsRef.current) {
-
       hlsRef.current.destroy();
-
       hlsRef.current = null;
-
     }
-
-
 
     const isHlsUrl = resolvedVideoUrl.includes('.m3u8') || resolvedVideoUrl.includes('/stream/') || resolvedVideoUrl.includes('/view');
 
+    const initPlayer = async () => {
+      if (isHlsUrl) {
+        const { default: HlsLib } = await import('hls.js');
+        if (cancelled) return;
 
+        if (HlsLib.isSupported()) {
+          const hls = new HlsLib({
+            enableWorker: true,
+            lowLatencyMode: false,
+            startLevel: -1,
+            capLevelToPlayerSize: true,
+            maxBufferLength: 20,
+            maxMaxBufferLength: 40,
+            backBufferLength: 30,
+            abrEwmaDefaultEstimate: 1500000,
+            xhrSetup: (xhr, url) => {
+              if (url.includes('/media-service/')) {
+                const token = localStorage.getItem('access_token');
+                if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+                const fp = sessionStorage.getItem('device_fingerprint');
+                if (fp) xhr.setRequestHeader('X-Device-Fingerprint', fp);
+              }
+            },
+          });
+          hls.loadSource(resolvedVideoUrl);
+          hls.attachMedia(video);
 
-    if (isHlsUrl && Hls.isSupported()) {
+          hls.on(HlsLib.Events.MANIFEST_PARSED, () => {
+            const levels = (hls.levels ?? []).map((lvl, idx) => ({
+              index: idx,
+              label: lvl.height ? `${lvl.height}p` : `${Math.round((lvl.bitrate || 0) / 1000)}k`,
+            }));
+            setQualityLevels(levels);
+            setSelectedQuality(-1);
 
-      const hls = new Hls({
+            // Khôi phục mốc thời gian xem dở từ localStorage
+            const savedTime = localStorage.getItem(`edutech_video_pos_${lessonId}`);
+            if (savedTime) {
+              const time = parseFloat(savedTime);
+              video.currentTime = time;
+              setCurrentTime(time);
+            }
+          });
 
-        enableWorker: true,
+          hls.on(HlsLib.Events.ERROR, (_event, data) => {
+            if (data.fatal) {
+              // Báo lỗi thật cho người học.
+              console.error('Luồng HLS gặp lỗi không phục hồi được:', data);
+              setPlaybackError('Không phát được video bài giảng. Vui lòng thử lại sau.');
+            }
+          });
 
-        lowLatencyMode: true,
-
-        xhrSetup: (xhr, url) => {
-          if (!url.includes(':9000') && !url.includes('.s3.')) {
-            const token = localStorage.getItem('access_token');
-            if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-            const fp = sessionStorage.getItem('device_fingerprint');
-            if (fp) xhr.setRequestHeader('X-Device-Fingerprint', fp);
-          }
-        },
-
-      });
-
-      hls.loadSource(resolvedVideoUrl);
-
-      hls.attachMedia(video);
-
-
-
-      hls.on(Hls.Events.MANIFEST_PARSED, () => {
-
-        // Khôi phục mốc thời gian xem dở từ localStorage
-
-        const savedTime = localStorage.getItem(`edutech_video_pos_${lessonId}`);
-
-        if (savedTime) {
-
-          const time = parseFloat(savedTime);
-
-          video.currentTime = time;
-
-          setCurrentTime(time);
-
+          hlsRef.current = hls;
+          return;
         }
 
-      });
-
-
-
-      hls.on(Hls.Events.ERROR, (_event, data) => {
-
-        if (data.fatal) {
-
-          // Báo lỗi thật cho người học. Trước đây chỗ này âm thầm chuyển sang phát
-
-          // một video mẫu của Google, nên hỏng luồng mà nhìn như đang chạy bình thường.
-
-          console.error('Luồng HLS gặp lỗi không phục hồi được:', data);
-
-          setPlaybackError('Không phát được video bài giảng. Vui lòng thử lại sau.');
-
+        if (video.canPlayType('application/vnd.apple.mpegurl')) {
+          // Hỗ trợ Native HLS trên Safari iOS/macOS
+          video.src = resolvedVideoUrl;
+          return;
         }
-
-      });
-
-
-
-      hlsRef.current = hls;
-
-    } else if (isHlsUrl && video.canPlayType('application/vnd.apple.mpegurl')) {
-
-      // Hỗ trợ Native HLS trên Safari iOS/macOS
-
-      video.src = resolvedVideoUrl;
-
-    } else {
-
-      // Định dạng thông thường hoặc fallback MP4
-
-      video.src = resolvedVideoUrl;
-
-    }
-
-
-
-    return () => {
-
-      if (hlsRef.current) {
-
-        hlsRef.current.destroy();
-
-        hlsRef.current = null;
-
       }
 
+      // Định dạng thông thường hoặc fallback MP4
+      video.src = resolvedVideoUrl;
     };
 
+    void initPlayer();
+
+    return () => {
+      cancelled = true;
+      if (hlsRef.current) {
+        hlsRef.current.destroy();
+        hlsRef.current = null;
+      }
+    };
   }, [resolvedVideoUrl, lessonId]);
 
 
@@ -974,6 +951,29 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           {/* Right Controls: Speed, Security Key Info, Fullscreen */}
 
           <div className="flex items-center gap-3">
+
+            {qualityLevels.length > 1 && (
+              <select
+                value={selectedQuality}
+                onChange={(e) => {
+                  const nextLevel = Number(e.target.value);
+                  setSelectedQuality(nextLevel);
+                  if (hlsRef.current) {
+                    hlsRef.current.currentLevel = nextLevel;
+                  }
+                }}
+                aria-label="Chọn chất lượng video"
+                title="Chọn chất lượng video (ABR)"
+                className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 font-mono text-[11px] font-bold text-slate-200 border border-slate-700 focus:outline-none cursor-pointer"
+              >
+                <option value={-1}>Tự động</option>
+                {qualityLevels.map((lvl) => (
+                  <option key={lvl.index} value={lvl.index}>
+                    {lvl.label}
+                  </option>
+                ))}
+              </select>
+            )}
 
             <button
 

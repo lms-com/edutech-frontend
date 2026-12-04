@@ -27,6 +27,7 @@ interface StudioCurriculumTabProps {
   onPreviewVideo: (mediaId: string, lessonTitle: string) => void;
   onUploadForLesson: (lessonId: string, lessonTitle: string) => void;
   onOpenAttachments: (lessonId: string, lessonTitle: string) => void;
+  onOpenQuizBuilder: (quizId: string, quizTitle: string) => void;
 }
 
 export const StudioCurriculumTab: React.FC<StudioCurriculumTabProps> = ({
@@ -43,6 +44,7 @@ export const StudioCurriculumTab: React.FC<StudioCurriculumTabProps> = ({
   onPreviewVideo,
   onUploadForLesson,
   onOpenAttachments,
+  onOpenQuizBuilder,
 }) => {
   const [newSectionTitle, setNewSectionTitle] = useState('');
   const [addingSection, setAddingSection] = useState(false);
@@ -285,8 +287,30 @@ export const StudioCurriculumTab: React.FC<StudioCurriculumTabProps> = ({
                     <div className="flex items-center gap-2">
                       <HelpCircle className="w-4 h-4 text-amber-600" />
                       <span className="font-bold">{section.quiz.title}</span>
+                      {section.quiz.questions?.length ? (
+                        <span className="text-[11px] font-semibold text-amber-700 bg-amber-100/80 px-2 py-0.5 rounded">
+                          {section.quiz.questions.length} câu hỏi
+                        </span>
+                      ) : null}
                     </div>
-                    <span className="font-semibold text-amber-700">{section.quiz.questions?.length || 0} câu hỏi</span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onOpenQuizBuilder(section.quiz!.id, section.quiz!.title)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold text-[11px] transition cursor-pointer"
+                      >
+                        <HelpCircle className="w-3.5 h-3.5" />
+                        <span>Soạn câu hỏi</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteLesson(section.quiz!.id, section.quiz!.title)}
+                        className="p-1 text-amber-700/70 hover:text-rose-600 rounded hover:bg-rose-50 transition cursor-pointer"
+                        title="Xóa bài kiểm tra"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 )}
 

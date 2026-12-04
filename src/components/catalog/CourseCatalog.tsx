@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import type { Course } from '../../types';
 import type { EnrollmentDto } from '../../api/enrollmentApi';
 import courseApi, { type CategoryDto } from '../../api/courseApi';
@@ -16,6 +17,7 @@ import {
   RefreshCw,
   Sparkles,
   CheckCircle2,
+  ChevronLeft,
   ChevronRight,
   GraduationCap,
   TrendingUp,
@@ -34,6 +36,14 @@ interface CourseCatalogProps {
 
 const LEVEL_OPTIONS = ['Tất cả trình độ', 'Cơ bản', 'Trung cấp', 'Nâng cao'];
 
+const LEVEL_TO_BACKEND: Record<string, string> = {
+  'Cơ bản': 'BEGINNER',
+  'Trung cấp': 'INTERMEDIATE',
+  'Nâng cao': 'ADVANCED',
+};
+
+const CATALOG_PAGE_SIZE = 12;
+
 export const CourseCatalog: React.FC<CourseCatalogProps> = ({
   courses,
   loading = false,
@@ -44,13 +54,37 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
   enrollments = [],
   enrollmentsLoading = false,
 }) => {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategoryId, setSelectedCategoryId] = useState('ALL');
-  const [selectedLevel, setSelectedLevel] = useState('Tất cả trình độ');
-  const [priceFilter, setPriceFilter] = useState<'ALL' | 'PAID' | 'FREE'>('ALL');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') || '');
+  const [selectedCategoryId, setSelectedCategoryId] = useState(() => searchParams.get('category') || 'ALL');
+  const [selectedLevel, setSelectedLevel] = useState(() => searchParams.get('level') || 'Tất cả trình độ');
+  const [priceFilter, setPriceFilter] = useState<'ALL' | 'PAID' | 'FREE'>(() => {
+    const p = searchParams.get('price');
+    return p === 'PAID' || p === 'FREE' ? p : 'ALL';
+  });
+  const [currentPage, setCurrentPage] = useState(() => {
+    const raw = Number(searchParams.get('page') || 0);
+    return Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 0;
+  });
+
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (searchQuery.trim()) next.set('q', searchQuery.trim());
+    if (selectedCategoryId !== 'ALL') next.set('category', selectedCategoryId);
+    if (selectedLevel !== LEVEL_OPTIONS[0]) next.set('level', selectedLevel);
+    if (priceFilter !== 'ALL') next.set('price', priceFilter);
+    if (currentPage > 0) next.set('page', String(currentPage));
+    setSearchParams(next, { replace: true });
+  }, [searchQuery, selectedCategoryId, selectedLevel, priceFilter, currentPage, setSearchParams]);
 
   const [categories, setCategories] = useState<CategoryDto[]>([]);
   const [categoriesError, setCategoriesError] = useState<string | null>(null);
+  const [serverCourses, setServerCourses] = useState<Course[]>([]);
+  const [serverTotalPages, setServerTotalPages] = useState(1);
+  const [serverTotalElements, setServerTotalElements] = useState(0);
+  const [serverLoading, setServerLoading] = useState(true);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [refreshTick, setRefreshTick] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -66,27 +100,56 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
     return () => { cancelled = true; };
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setServerLoading(true);
+      setServerError(null);
+      try {
+        const pageResult = await courseApi.getCatalogCourses({
+          page: currentPage,
+          size: CATALOG_PAGE_SIZE,
+          keyword: searchQuery.trim() || undefined,
+          categoryId: selectedCategoryId !== 'ALL' ? selectedCategoryId : undefined,
+          level: LEVEL_TO_BACKEND[selectedLevel],
+          minPrice: priceFilter === 'PAID' ? 1 : undefined,
+          maxPrice: priceFilter === 'FREE' ? 0 : undefined,
+        });
+        if (cancelled) return;
+        setServerCourses(pageResult.items);
+        setServerTotalPages(Math.max(1, pageResult.totalPages || 1));
+        setServerTotalElements(pageResult.totalElements ?? pageResult.items.length);
+      } catch (err: any) {
+        if (!cancelled) setServerError(err?.message || 'Không tải được danh sách khóa học.');
+      } finally {
+        if (!cancelled) setServerLoading(false);
+      }
+    }, searchQuery ? 300 : 0);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [searchQuery, selectedCategoryId, selectedLevel, priceFilter, currentPage, refreshTick]);
+
   const activeEnrollments = enrollments.filter(item => item.status?.toUpperCase() === 'ACTIVE');
   const enrolledCourseIds = new Set(activeEnrollments.map(item => item.courseId));
   const myCourses = courses.filter(course => enrolledCourseIds.has(course.id));
-  const filteredCourses = courses.filter(course => {
-    const keyword = searchQuery.trim().toLowerCase();
-    const matchSearch = keyword === '' ||
-      course.title.toLowerCase().includes(keyword) ||
-      course.shortDescription.toLowerCase().includes(keyword);
-    const matchCategory = selectedCategoryId === 'ALL' || course.categoryId === selectedCategoryId;
-    const matchLevel = selectedLevel === LEVEL_OPTIONS[0] || course.level === selectedLevel;
-    const matchPrice = priceFilter === 'ALL' ||
-      (priceFilter === 'FREE' ? course.price === 0 : course.price > 0);
-    return matchSearch && matchCategory && matchLevel && matchPrice;
-  });
-  const catalogCourses = filteredCourses.filter(course => !enrolledCourseIds.has(course.id));
+  const catalogCourses = serverCourses.filter(course => !enrolledCourseIds.has(course.id));
+  const activeLoading = loading || serverLoading;
+  const activeError = error || serverError;
+  const hasActiveFilter =
+    searchQuery.trim() !== '' ||
+    selectedCategoryId !== 'ALL' ||
+    selectedLevel !== LEVEL_OPTIONS[0] ||
+    priceFilter !== 'ALL';
 
   const resetFilters = () => {
     setSearchQuery('');
     setSelectedCategoryId('ALL');
     setSelectedLevel(LEVEL_OPTIONS[0]);
     setPriceFilter('ALL');
+    setCurrentPage(0);
   };
 
   const featuredCourse = courses.find(course => !enrolledCourseIds.has(course.id)) ?? courses[0];
@@ -264,7 +327,10 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
           <input
             type="text"
             value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
+            onChange={e => {
+              setSearchQuery(e.target.value);
+              setCurrentPage(0);
+            }}
             placeholder="Tìm kiếm theo tên khóa học hoặc nội dung..."
             className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs md:text-sm focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 bg-slate-50/60 transition-all"
           />
@@ -272,7 +338,10 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
 
         <div className="flex items-center gap-2 overflow-x-auto w-full md:w-auto pb-1 md:pb-0 scrollbar-none">
           <button
-            onClick={() => setSelectedCategoryId('ALL')}
+            onClick={() => {
+              setSelectedCategoryId('ALL');
+              setCurrentPage(0);
+            }}
             className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
               selectedCategoryId === 'ALL'
                 ? 'bg-slate-900 text-white shadow-sm'
@@ -284,7 +353,10 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
           {categories.map(category => (
             <button
               key={category.id}
-              onClick={() => setSelectedCategoryId(category.id)}
+              onClick={() => {
+                setSelectedCategoryId(category.id);
+                setCurrentPage(0);
+              }}
               className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                 selectedCategoryId === category.id
                   ? 'bg-slate-900 text-white shadow-sm'
@@ -332,7 +404,10 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
                     type="radio"
                     name="level"
                     checked={selectedLevel === level}
-                    onChange={() => setSelectedLevel(level)}
+                    onChange={() => {
+                      setSelectedLevel(level);
+                      setCurrentPage(0);
+                    }}
                     className="accent-indigo-600 w-3.5 h-3.5"
                   />
                   <span>{level}</span>
@@ -356,7 +431,10 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
                     type="radio"
                     name="price"
                     checked={priceFilter === item.key}
-                    onChange={() => setPriceFilter(item.key as 'ALL' | 'PAID' | 'FREE')}
+                    onChange={() => {
+                      setPriceFilter(item.key as 'ALL' | 'PAID' | 'FREE');
+                      setCurrentPage(0);
+                    }}
                     className="accent-indigo-600 w-3.5 h-3.5"
                   />
                   <span>{item.label}</span>
@@ -370,13 +448,19 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
         <div className="lg:col-span-3 space-y-5">
           <div className="flex items-center justify-between text-xs text-slate-500 font-semibold px-1">
             <span>
-              {loading
+              {activeLoading
                 ? 'Đang tải danh sách...'
-                : <>Tìm thấy <strong className="text-slate-900">{catalogCourses.length}</strong> khóa học phù hợp</>}
+                : <>
+                    Tìm thấy <strong className="text-slate-900">{catalogCourses.length}</strong> khóa học phù hợp
+                    {serverTotalElements > catalogCourses.length && ` (tổng ${serverTotalElements})`}
+                  </>}
             </span>
+            {serverTotalPages > 1 && !activeLoading && (
+              <span>Trang {currentPage + 1} / {serverTotalPages}</span>
+            )}
           </div>
 
-          {loading && (
+          {activeLoading && (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
               {[1, 2, 3, 4, 5, 6].map((i) => (
                 <div key={i} className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs animate-pulse">
@@ -395,38 +479,39 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
             </div>
           )}
 
-          {!loading && error && (
+          {!activeLoading && activeError && (
             <div className="p-6 bg-rose-50 border border-rose-200 rounded-2xl text-sm text-rose-700 space-y-3">
               <div className="flex items-start gap-2.5">
                 <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
                 <div>
                   <p className="font-bold">Không tải được danh sách khóa học</p>
-                  <p className="text-xs mt-1">{error}</p>
+                  <p className="text-xs mt-1">{activeError}</p>
                 </div>
               </div>
-              {onRetry && (
-                <button
-                  onClick={onRetry}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-rose-200 text-xs font-semibold hover:bg-rose-100 transition cursor-pointer"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  Thử lại
-                </button>
-              )}
+              <button
+                onClick={() => {
+                  onRetry?.();
+                  setRefreshTick(t => t + 1);
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-rose-200 text-xs font-semibold hover:bg-rose-100 transition cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Thử lại
+              </button>
             </div>
           )}
 
-          {!loading && !error && catalogCourses.length === 0 && (
+          {!activeLoading && !activeError && catalogCourses.length === 0 && (
             <div className="p-16 text-center text-sm text-slate-500 bg-white rounded-3xl border border-dashed border-slate-200 space-y-3">
               <BookOpen className="w-12 h-12 text-slate-300 mx-auto" />
               <p className="font-bold text-slate-700">
-                {courses.length === 0
-                  ? 'Chưa có khóa học nào được xuất bản.'
-                  : filteredCourses.length === 0
+                {serverCourses.length === 0
+                  ? hasActiveFilter
                     ? 'Không có khóa học nào khớp bộ lọc hiện tại.'
+                    : 'Chưa có khóa học nào được xuất bản.'
                   : 'Bạn đã ghi danh tất cả khóa học khớp bộ lọc.'}
               </p>
-              {filteredCourses.length === 0 && (
+              {hasActiveFilter && (
                 <button
                   onClick={resetFilters}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-50 text-indigo-700 font-bold text-xs hover:bg-indigo-100 transition cursor-pointer"
@@ -439,73 +524,104 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
           )}
 
           {/* Double-Bezel High-End Course Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-            {catalogCourses.map(course => (
-              <div
-                key={course.id}
-                className="bg-white rounded-2xl border border-slate-200/80 hover:border-indigo-300 overflow-hidden shadow-xs hover:shadow-[0_12px_30px_rgba(15,23,42,0.08)] hover:-translate-y-1 transition-all duration-300 flex flex-col group"
-              >
+          {!activeLoading && !activeError && catalogCourses.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+              {catalogCourses.map(course => (
                 <div
-                  className="relative aspect-video overflow-hidden bg-slate-900 cursor-pointer"
-                  onClick={() => onSelectCourse(course)}
+                  key={course.id}
+                  className="bg-white rounded-2xl border border-slate-200/80 hover:border-indigo-300 overflow-hidden shadow-xs hover:shadow-[0_12px_30px_rgba(15,23,42,0.08)] hover:-translate-y-1 transition-all duration-300 flex flex-col group"
                 >
-                  <CourseThumbnail
-                    src={course.thumbnail}
-                    alt={course.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                  {course.level && (
-                    <div className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-slate-900/80 backdrop-blur-md text-white text-[10px] font-bold tracking-wide uppercase">
-                      {course.level}
-                    </div>
-                  )}
-                  <div className="absolute inset-0 bg-slate-950/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                    <span className="w-10 h-10 rounded-full bg-white/90 text-indigo-600 flex items-center justify-center shadow-lg transform scale-75 group-hover:scale-100 transition-transform">
-                      <PlayCircle className="w-6 h-6" />
-                    </span>
-                  </div>
-                </div>
-
-                <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
-                  <div className="space-y-1.5">
-                    {course.category && (
-                      <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider bg-indigo-50 px-2 py-0.5 rounded-md">
-                        {course.category}
-                      </span>
+                  <div
+                    className="relative aspect-video overflow-hidden bg-slate-900 cursor-pointer"
+                    onClick={() => onSelectCourse(course)}
+                  >
+                    <CourseThumbnail
+                      src={course.thumbnail}
+                      alt={course.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    {course.level && (
+                      <div className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-slate-900/80 backdrop-blur-md text-white text-[10px] font-bold tracking-wide uppercase">
+                        {course.level}
+                      </div>
                     )}
-                    <h3
-                      onClick={() => onSelectCourse(course)}
-                      className="text-sm font-bold text-slate-900 leading-snug line-clamp-2 hover:text-indigo-600 cursor-pointer transition-colors pt-0.5"
-                    >
-                      {course.title}
-                    </h3>
-                    {course.shortDescription && (
-                      <p className="text-xs text-slate-500 line-clamp-2 font-normal">
-                        {course.shortDescription}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                    <div>
-                      <span className="text-[10px] text-slate-400 block font-medium">Học phí</span>
-                      <span className="text-sm md:text-base font-black text-slate-900">
-                        {course.price > 0 ? formatVND(course.price) : 'Miễn phí'}
+                    <div className="absolute inset-0 bg-slate-950/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                      <span className="w-10 h-10 rounded-full bg-white/90 text-indigo-600 flex items-center justify-center shadow-lg transform scale-75 group-hover:scale-100 transition-transform">
+                        <PlayCircle className="w-6 h-6" />
                       </span>
                     </div>
+                  </div>
 
-                    <button
-                      onClick={() => onSelectCourse(course)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-indigo-600 hover:text-white text-slate-700 text-xs font-bold transition-all cursor-pointer group/btn"
-                    >
-                      <span>Chi tiết</span>
-                      <ChevronRight className="w-3.5 h-3.5 group-hover/btn:translate-x-0.5 transition-transform" />
-                    </button>
+                  <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
+                    <div className="space-y-1.5">
+                      {course.category && (
+                        <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider bg-indigo-50 px-2 py-0.5 rounded-md">
+                          {course.category}
+                        </span>
+                      )}
+                      <h3
+                        onClick={() => onSelectCourse(course)}
+                        className="text-sm font-bold text-slate-900 leading-snug line-clamp-2 hover:text-indigo-600 cursor-pointer transition-colors pt-0.5"
+                      >
+                        {course.title}
+                      </h3>
+                      {course.shortDescription && (
+                        <p className="text-xs text-slate-500 line-clamp-2 font-normal">
+                          {course.shortDescription}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+                      <div>
+                        <span className="text-[10px] text-slate-400 block font-medium">Học phí</span>
+                        <span className="text-sm md:text-base font-black text-slate-900">
+                          {course.price > 0 ? formatVND(course.price) : 'Miễn phí'}
+                        </span>
+                      </div>
+
+                      <button
+                        onClick={() => onSelectCourse(course)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-indigo-600 hover:text-white text-slate-700 text-xs font-bold transition-all cursor-pointer group/btn"
+                      >
+                        <span>Chi tiết</span>
+                        <ChevronRight className="w-3.5 h-3.5 group-hover/btn:translate-x-0.5 transition-transform" />
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
+
+          {/* Server-side Pagination Bar */}
+          {serverTotalPages > 1 && !activeLoading && !activeError && (
+            <div className="flex items-center justify-between pt-4 border-t border-slate-200/80">
+              <button
+                type="button"
+                disabled={currentPage === 0}
+                onClick={() => setCurrentPage(p => Math.max(0, p - 1))}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                <span>Trang trước</span>
+              </button>
+
+              <span className="text-xs font-semibold text-slate-600">
+                Trang <strong className="text-slate-900">{currentPage + 1}</strong> / {serverTotalPages}
+              </span>
+
+              <button
+                type="button"
+                disabled={currentPage + 1 >= serverTotalPages}
+                onClick={() => setCurrentPage(p => Math.min(serverTotalPages - 1, p + 1))}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition"
+              >
+                <span>Trang sau</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

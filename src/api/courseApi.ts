@@ -26,6 +26,11 @@ export interface CourseFilterParams {
   page?: number;
   size?: number;
   sort?: string;
+  keyword?: string;
+  categoryId?: string;
+  level?: string;
+  minPrice?: number;
+  maxPrice?: number;
 }
 
 export interface CreateCoursePayload {
@@ -167,10 +172,18 @@ const rejectCourse = async (courseId: string, rejectionNote: string): Promise<vo
 /**
  * Danh mục dành cho khách/học viên: chỉ khóa đã xuất bản.
  */
+const updateCourseCommission = async (courseId: string, overrideCommissionRate: number): Promise<void> => {
+  const res = await axiosClient.put<ApiEnvelope<unknown>>(
+    `${COURSE_BASE}/admin/courses/${courseId}/commission`,
+    { overrideCommissionRate },
+  );
+  if (typeof res?.code === 'number' && res.code !== 200) throw new Error(res.message || 'Không cập nhật được hoa hồng khóa học.');
+};
+
 const getCatalogCourses = async (params?: CourseFilterParams): Promise<PageResult<Course>> => {
   const page = await getCourses(params);
   const items = page.items.filter(course => course.status.toUpperCase() === 'PUBLISHED');
-  return { ...page, items, totalElements: items.length };
+  return { ...page, items, totalElements: items.length === page.items.length ? page.totalElements : items.length };
 };
 
 const getQuizQuestions = async (lessonId: string): Promise<QuizQuestion[]> => {
@@ -184,25 +197,48 @@ const getQuizQuestions = async (lessonId: string): Promise<QuizQuestion[]> => {
 const getCourseById = async (courseId: string): Promise<Course> => {
   const res = await axiosClient.get<ApiEnvelope<CourseDetailResponseDto>>(`${COURSE_BASE}/courses/${courseId}`);
   const detail = unwrap(res);
+  // Chỉ nạp cấu trúc khóa học; câu hỏi quiz được lazy-load khi học viên mở bài kiểm tra
+  return mapCourseDetail(detail, {});
+};
 
-  const quizLessonIds = (detail.sections ?? [])
-    .flatMap(section => section.lessons ?? [])
-    .filter(lesson => (lesson.type ?? '').toUpperCase() === 'QUIZ')
-    .map(lesson => lesson.id);
+export interface QuizQuestionPayload {
+  questionText: string;
+  explanation?: string;
+  orderIndex?: number;
+  answers: { optionText: string; correct: boolean }[];
+}
 
-  const questionsByLesson: Record<string, QuizQuestion[]> = {};
-  await Promise.all(
-    quizLessonIds.map(async lessonId => {
-      try {
-        questionsByLesson[lessonId] = await getQuizQuestions(lessonId);
-      } catch (err) {
-        console.warn(`Không tải được câu hỏi cho bài kiểm tra ${lessonId}:`, err);
-        questionsByLesson[lessonId] = [];
-      }
-    }),
+const getRawQuizQuestions = async (lessonId: string): Promise<QuestionResponseDto[]> => {
+  const res = await axiosClient.get<ApiEnvelope<QuestionResponseDto[]>>(
+    `${COURSE_BASE}/lessons/${lessonId}/questions`,
   );
+  return unwrap(res);
+};
 
-  return mapCourseDetail(detail, questionsByLesson);
+const createBulkQuestions = async (
+  lessonId: string,
+  questions: QuizQuestionPayload[],
+): Promise<string> => {
+  const res = await axiosClient.post<ApiEnvelope<string>>(
+    `${COURSE_BASE}/lessons/${lessonId}/questions/bulk`,
+    { quizId: lessonId, questions },
+  );
+  return unwrap(res);
+};
+
+const updateQuestion = async (
+  questionId: string,
+  payload: QuizQuestionPayload,
+): Promise<QuestionResponseDto> => {
+  const res = await axiosClient.put<ApiEnvelope<QuestionResponseDto>>(
+    `${COURSE_BASE}/questions/${questionId}`,
+    payload,
+  );
+  return unwrap(res);
+};
+
+const deleteQuestion = async (questionId: string): Promise<void> => {
+  await axiosClient.delete<ApiEnvelope<void>>(`${COURSE_BASE}/questions/${questionId}`);
 };
 
 const getRelatedCourses = async (courseId: string): Promise<Course[]> => {
@@ -231,9 +267,14 @@ export const courseApi = {
   getAdminCourses,
   approveCourse,
   rejectCourse,
+  updateCourseCommission,
   getCatalogCourses,
   getCourseById,
   getQuizQuestions,
+  getRawQuizQuestions,
+  createBulkQuestions,
+  updateQuestion,
+  deleteQuestion,
   getRelatedCourses,
   getLessonPlayUrl,
 };

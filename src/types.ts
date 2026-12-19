@@ -216,6 +216,7 @@ export interface OrderSummary {
   paidAt?: string;
   createdAt: string;
   rawCreatedAt?: string;
+  rawPaidAt?: string;
   items: OrderItem[];
 }
 

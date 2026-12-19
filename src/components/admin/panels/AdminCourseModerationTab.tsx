@@ -35,7 +35,7 @@ export const AdminCourseModerationTab: React.FC<AdminCourseModerationTabProps> =
   const [commissionInputs, setCommissionInputs] = useState<Record<string, string>>({});
 
   const handleSaveCommission = async (courseId: string, fallbackRate?: number) => {
-    const raw = commissionInputs[courseId] ?? String(Math.round((fallbackRate ?? 0.2) * 100));
+    const raw = commissionInputs[courseId] ?? String(Math.round((fallbackRate ?? 0.7) * 100));
     const percent = Number(raw);
     if (Number.isNaN(percent) || percent < 0 || percent > 100) {
       onError('Tỷ lệ hoa hồng phải nằm trong khoảng 0% đến 100%.');
@@ -123,7 +123,7 @@ export const AdminCourseModerationTab: React.FC<AdminCourseModerationTabProps> =
                   <th className="p-3">Khóa học</th>
                   <th className="p-3">Giảng viên</th>
                   <th className="p-3">Giá đề xuất</th>
-                  <th className="p-3">Hoa hồng sàn (%)</th>
+                  <th className="p-3">Giảng viên nhận (%)</th>
                   <th className="p-3">Trạng thái</th>
                   <th className="p-3 text-right">Thao tác thẩm định</th>
                 </tr>
@@ -151,10 +151,10 @@ export const AdminCourseModerationTab: React.FC<AdminCourseModerationTabProps> =
                           min={0}
                           max={100}
                           step={1}
-                          value={commissionInputs[c.id] ?? String(Math.round((c.overrideCommissionRate ?? 0.2) * 100))}
+                          value={commissionInputs[c.id] ?? String(Math.round((c.overrideCommissionRate ?? 0.7) * 100))}
                           onChange={(e) => setCommissionInputs(prev => ({ ...prev, [c.id]: e.target.value }))}
                           className="w-16 px-2 py-1 rounded-lg border border-slate-300 text-xs font-mono text-slate-800 focus:outline-none focus:border-blue-500"
-                          aria-label={`Hoa hồng khóa học ${c.title}`}
+                          aria-label={`Tỷ lệ giảng viên nhận cho khóa học ${c.title}`}
                         />
                         <button
                           type="button"

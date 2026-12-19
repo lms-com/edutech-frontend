@@ -42,5 +42,6 @@ export const mapOrderSummary = (dto: OrderResponseDto): OrderSummary => ({
   paidAt: dto.paidAt ? formatDate(dto.paidAt) : undefined,
   createdAt: formatDate(dto.createdAt),
   rawCreatedAt: dto.createdAt,
+  rawPaidAt: dto.paidAt,
   items: (dto.orderDetails || []).map(mapOrderItem),
 });

@@ -70,7 +70,7 @@ export const OrderHistoryModal: React.FC<OrderHistoryModalProps> = ({
   };
 
   const isWithin3Days = (rawDate?: string) => {
-    if (!rawDate) return true;
+    if (!rawDate) return false;
     try {
       const created = new Date(rawDate).getTime();
       const now = Date.now();
@@ -297,7 +297,7 @@ export const OrderHistoryModal: React.FC<OrderHistoryModalProps> = ({
                         <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
                         <span>Bảo vệ hoàn tiền trong 3 ngày</span>
                       </div>
-                      {isWithin3Days(order.rawCreatedAt) ? (
+                      {isWithin3Days(order.rawPaidAt ?? order.rawCreatedAt) ? (
                         <button
                           type="button"
                           onClick={() => setDisputeOrder(order)}

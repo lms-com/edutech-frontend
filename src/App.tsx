@@ -124,8 +124,8 @@ export default function App() {
     }
     setEnrollmentsLoading(true);
     try {
-      const page = await enrollmentApi.getMyEnrollments();
-      setMyEnrollments(page.items);
+      const items = await enrollmentApi.getAllMyEnrollments();
+      setMyEnrollments(items);
     } catch {
       setMyEnrollments([]);
     } finally {
@@ -222,19 +222,21 @@ export default function App() {
   const activeCertificate = certificates[0] ?? null;
   const certificateToShow = certificateForPreview ?? activeCertificate;
 
-  const handleOpenCertificate = async () => {
-    setCertificateForPreview(null);
+  const handleOpenCertificate = async (courseId?: string) => {
+    const select = (list: Certificate[]) =>
+      courseId ? list.find(item => item.courseId === courseId) : list[0];
+    const selected = select(certificates) ?? (isAuthenticated ? select(await loadCertificates()) : undefined);
+    if (!selected) {
+      pushNotificationToast({
+        id: `certificate_${Date.now()}`, title: 'Chưa có chứng chỉ',
+        message: 'Chưa tìm thấy chứng chỉ. Vui lòng kiểm tra lại sau.',
+        type: 'CERTIFICATE', timestamp: 'Vừa xong', isRead: false,
+      });
+      return;
+    }
+    setCertificateForPreview(selected);
     setShowCertificateModal(true);
-    let cert = activeCertificate;
-    if (!cert && isAuthenticated) {
-      const refreshed = await loadCertificates();
-      cert = refreshed[0] ?? null;
-    }
-    if (cert) {
-      try {
-        confetti({ particleCount: 70, spread: 60, origin: { y: 0.4 } });
-      } catch {}
-    }
+    confetti({ particleCount: 70, spread: 60, origin: { y: 0.4 } });
   };
 
   const handleOpenPublicVerify = (hash?: string) => {
@@ -266,7 +268,7 @@ export default function App() {
       const lastEnrolled = myEnrollments.find(e => e.status?.toUpperCase() === 'ACTIVE');
       navigate(lastEnrolled ? `/learn/${lastEnrolled.courseId}` : '/');
     },
-    onOpenCertificate: handleOpenCertificate,
+    onOpenCertificate: () => void handleOpenCertificate(),
     onOpenPublicVerify: () => handleOpenPublicVerify(),
     notifications,
     onMarkAllAsRead: handleMarkAllAsRead,
@@ -375,8 +377,8 @@ export default function App() {
                   enrollments={myEnrollments}
                   certificates={certificates}
                   loading={coursesLoading || enrollmentsLoading}
-                  onEnterLearningRoom={(course) => navigate(`/learn/${course.id}`)}
-                  onSelectCourse={(course) => navigate(`/courses/${course.id}`)}
+                  onEnterLearningRoom={(id) => navigate(`/learn/${id}`)}
+                  onSelectCourse={(id) => navigate(`/courses/${id}`)}
                   onOpenCertificate={(cert) => {
                     setCertificateForPreview(cert);
                     setShowCertificateModal(true);

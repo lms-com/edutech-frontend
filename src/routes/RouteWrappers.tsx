@@ -132,7 +132,7 @@ export function LearningRoomWrapper({
   setMyEnrollments: React.Dispatch<React.SetStateAction<EnrollmentDto[]>>;
   isAuthenticated: boolean;
   onOpenAuthModal: () => void;
-  onOpenCertificate: () => void;
+  onOpenCertificate: (courseId?: string) => void;
   showCertificateModal: boolean;
   certificateToShow: Certificate | null;
   setShowCertificateModal: (show: boolean) => void;
@@ -237,7 +237,7 @@ export function LearningRoomWrapper({
       courseTitle={course.title}
       progressPercent={enrollment?.completedRate ?? 0}
       onBack={() => navigate(`/courses/${course.id}`)}
-      onOpenCertificate={onOpenCertificate}
+      onOpenCertificate={() => onOpenCertificate(courseId)}
     >
       <LearningRoom
         course={course}
@@ -248,7 +248,7 @@ export function LearningRoomWrapper({
           navigate(`/learn/${course.id}/lessons/${newLessonId}${isPreview ? '?preview=true' : ''}`, { replace: true });
         }}
         onBack={() => navigate(`/courses/${course.id}`)}
-        onOpenCertificate={onOpenCertificate}
+        onOpenCertificate={() => onOpenCertificate(courseId)}
       />
 
       {showCertificateModal && certificateToShow && (

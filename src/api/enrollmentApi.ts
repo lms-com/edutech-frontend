@@ -76,10 +76,27 @@ const enrollInFreeCourse = async (courseId: string): Promise<EnrollmentDto> => {
   return unwrap(res);
 };
 
-/** Lượt ghi danh của tôi cho một khóa học, null nếu chưa ghi danh. */
+async function* myEnrollmentPages() {
+  let pageNumber = 0;
+  do {
+    const page = await getMyEnrollments({ page: pageNumber });
+    yield page.items;
+    if (++pageNumber >= page.totalPages) return;
+  } while (true);
+}
+
+const getAllMyEnrollments = async (): Promise<EnrollmentDto[]> => {
+  const items: EnrollmentDto[] = [];
+  for await (const page of myEnrollmentPages()) items.push(...page);
+  return items;
+};
+
 const findMyEnrollmentForCourse = async (courseId: string): Promise<EnrollmentDto | null> => {
-  const page = await getMyEnrollments();
-  return page.items.find(enrollment => enrollment.courseId === courseId) ?? null;
+  for await (const items of myEnrollmentPages()) {
+    const match = items.find(item => item.courseId === courseId);
+    if (match) return match;
+  }
+  return null;
 };
 
 const getEnrollmentProgress = async (enrollmentId: string): Promise<LessonProgressDto[]> => {
@@ -184,6 +201,7 @@ const getCourseEnrollments = async (
 
 export const enrollmentApi = {
   getMyEnrollments,
+  getAllMyEnrollments,
   getCourseEnrollments,
   enrollInFreeCourse,
   findMyEnrollmentForCourse,

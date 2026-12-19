@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   BookOpen,
@@ -8,6 +8,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type { Certificate, Course } from '../../types';
+import courseApi from '../../api/courseApi';
 import type { EnrollmentDto } from '../../api/enrollmentApi';
 import { CourseThumbnail } from '../common/CourseThumbnail';
 
@@ -16,8 +17,8 @@ interface MyLearningPageProps {
   enrollments: EnrollmentDto[];
   certificates: Certificate[];
   loading?: boolean;
-  onEnterLearningRoom: (course: Course) => void;
-  onSelectCourse: (course: Course) => void;
+  onEnterLearningRoom: (courseId: string) => void;
+  onSelectCourse: (courseId: string) => void;
   onOpenCertificate: (cert: Certificate) => void;
   onOpenOrderHistory: () => void;
   onExploreCatalog: () => void;
@@ -43,14 +44,27 @@ export const MyLearningPage: React.FC<MyLearningPageProps> = ({
     [enrollments],
   );
 
-  const enrolledItems = useMemo(() => {
-    return activeEnrollments
-      .map(enrollment => {
-        const course = courses.find(c => c.id === enrollment.courseId);
-        return course ? { enrollment, course } : null;
-      })
-      .filter((x): x is { enrollment: EnrollmentDto; course: Course } => x !== null);
-  }, [activeEnrollments, courses]);
+  const [details, setDetails] = useState<Record<string, Course>>({});
+  const catalog = useMemo(() => new Map(courses.map(course => [course.id, course])), [courses]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadMissing() {
+      const ids = [...new Set(activeEnrollments.map(item => item.courseId))].filter(id => !catalog.has(id));
+      for (let index = 0; index < ids.length && !cancelled; index += 6) {
+        const batch = await Promise.allSettled(ids.slice(index, index + 6).map(id => courseApi.getCourseById(id)));
+        if (cancelled) return;
+        const found = batch.flatMap(result => result.status === 'fulfilled' ? [[result.value.id, result.value]] : []);
+        setDetails(previous => ({ ...previous, ...Object.fromEntries(found) }));
+      }
+    }
+    void loadMissing();
+    return () => { cancelled = true; };
+  }, [activeEnrollments, catalog]);
+
+  const enrolledItems = activeEnrollments.map(enrollment => ({
+    enrollment, course: catalog.get(enrollment.courseId) ?? details[enrollment.courseId],
+  }));
 
   const filteredItems = useMemo(() => {
     if (activeTab === 'COMPLETED') {
@@ -166,14 +180,14 @@ export const MyLearningPage: React.FC<MyLearningPageProps> = ({
             const isDone = rate >= 100;
             return (
               <article
-                key={course.id}
+                key={enrollment.id}
                 className="bg-white rounded-2xl border border-slate-200/80 hover:border-blue-300 p-4 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between gap-4"
               >
                 <div className="space-y-3">
                   <div className="aspect-video rounded-xl overflow-hidden bg-slate-900 relative">
                     <CourseThumbnail
-                      src={course.thumbnail}
-                      alt={course.title}
+                      src={course?.thumbnail}
+                      alt={(course?.title ?? 'Khóa học đã ghi danh')}
                       className="w-full h-full object-cover"
                     />
                     <span
@@ -189,8 +203,8 @@ export const MyLearningPage: React.FC<MyLearningPageProps> = ({
                   </div>
 
                   <div>
-                    <p className="text-[11px] font-semibold text-blue-600">{course.category || 'Khóa học'}</p>
-                    <h3 className="text-sm font-bold text-slate-900 mt-0.5 line-clamp-2">{course.title}</h3>
+                    <p className="text-[11px] font-semibold text-blue-600">{course?.category || 'Khóa học'}</p>
+                    <h3 className="text-sm font-bold text-slate-900 mt-0.5 line-clamp-2">{(course?.title ?? 'Khóa học đã ghi danh')}</h3>
                   </div>
 
                   <div className="space-y-1.5">
@@ -210,7 +224,7 @@ export const MyLearningPage: React.FC<MyLearningPageProps> = ({
                 <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
                   <button
                     type="button"
-                    onClick={() => onEnterLearningRoom(course)}
+                    onClick={() => onEnterLearningRoom(enrollment.courseId)}
                     className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition cursor-pointer"
                   >
                     <PlayCircle className="w-3.5 h-3.5" />
@@ -218,7 +232,7 @@ export const MyLearningPage: React.FC<MyLearningPageProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => onSelectCourse(course)}
+                    onClick={() => onSelectCourse(enrollment.courseId)}
                     className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-semibold transition cursor-pointer"
                   >
                     Chi tiết

@@ -54,11 +54,11 @@ export default function App() {
   const [coursesError, setCoursesError] = useState<string | null>(null);
   const [myEnrollments, setMyEnrollments] = useState<EnrollmentDto[]>([]);
   const [enrollmentsLoading, setEnrollmentsLoading] = useState(false);
-  const [courseCache, setCourseCache] = useState<Record<string, Course>>({});
 
   const [showCertificateModal, setShowCertificateModal] = useState(false);
   const [showOrderHistoryModal, setShowOrderHistoryModal] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const openAuthModal = useCallback(() => setIsAuthModalOpen(true), []);
   const [certificates, setCertificates] = useState<Certificate[]>([]);
   const [certificateForPreview, setCertificateForPreview] = useState<Certificate | null>(null);
 
@@ -99,13 +99,6 @@ export default function App() {
     try {
       const page = await courseApi.getCourses({ size: 50 });
       setCoursesList(page.items);
-      setCourseCache(prev => {
-        const next = { ...prev };
-        for (const c of page.items) {
-          if (!next[c.id]) next[c.id] = c;
-        }
-        return next;
-      });
     } catch (err: any) {
       setCoursesError(err?.message || 'Không tải được danh sách khóa học.');
     } finally {
@@ -152,17 +145,6 @@ export default function App() {
     loadNotifications,
     pushNotificationToast,
   });
-
-  const ensureCourseDetail = useCallback(async (courseOrId: Course | string): Promise<Course> => {
-    const id = typeof courseOrId === 'string' ? courseOrId : courseOrId.id;
-    const existing = courseCache[id];
-    if (existing && existing.sections && existing.sections.length > 0) {
-      return existing;
-    }
-    const detail = await courseApi.getCourseById(id);
-    setCourseCache(prev => ({ ...prev, [detail.id]: detail }));
-    return detail;
-  }, [courseCache]);
 
   const pollEnrollmentActive = useCallback(async (
     courseId: string,
@@ -274,7 +256,7 @@ export default function App() {
     onMarkAllAsRead: handleMarkAllAsRead,
     onMarkAsRead: handleMarkAsRead,
     onSelectNotification: handleSelectNotification,
-    onOpenAuthModal: () => setIsAuthModalOpen(true),
+    onOpenAuthModal: openAuthModal,
     onOpenOrderHistory: () => setShowOrderHistoryModal(true),
   };
 
@@ -314,9 +296,8 @@ export default function App() {
           element={
             <MainLayout {...sharedHeaderProps}>
               <CourseDetailWrapper
-                courseCache={courseCache}
                 myEnrollments={myEnrollments}
-                ensureCourseDetail={ensureCourseDetail}
+                ensureCourseDetail={courseApi.getCourseById}
                 onEnrollFreeCourse={enrollInFreeCourse}
               />
             </MainLayout>
@@ -327,11 +308,11 @@ export default function App() {
           path="/learn/:courseId"
           element={
             <LearningRoomWrapper
-              ensureCourseDetail={ensureCourseDetail}
+              ensureCourseDetail={courseApi.getCourseById}
               pollEnrollmentActive={pollEnrollmentActive}
               setMyEnrollments={setMyEnrollments}
               isAuthenticated={isAuthenticated}
-              onOpenAuthModal={() => setIsAuthModalOpen(true)}
+              onOpenAuthModal={openAuthModal}
               onOpenCertificate={handleOpenCertificate}
               showCertificateModal={showCertificateModal}
               certificateToShow={certificateToShow}
@@ -344,11 +325,11 @@ export default function App() {
           path="/learn/:courseId/lessons/:lessonId"
           element={
             <LearningRoomWrapper
-              ensureCourseDetail={ensureCourseDetail}
+              ensureCourseDetail={courseApi.getCourseById}
               pollEnrollmentActive={pollEnrollmentActive}
               setMyEnrollments={setMyEnrollments}
               isAuthenticated={isAuthenticated}
-              onOpenAuthModal={() => setIsAuthModalOpen(true)}
+              onOpenAuthModal={openAuthModal}
               onOpenCertificate={handleOpenCertificate}
               showCertificateModal={showCertificateModal}
               certificateToShow={certificateToShow}
@@ -370,7 +351,7 @@ export default function App() {
         <Route
           path="/my-learning"
           element={
-            <ProtectedRoute onOpenAuthModal={() => setIsAuthModalOpen(true)}>
+            <ProtectedRoute onOpenAuthModal={openAuthModal}>
               <MainLayout {...sharedHeaderProps}>
                 <MyLearningPage
                   courses={coursesList}
@@ -394,7 +375,7 @@ export default function App() {
         <Route
           path="/profile"
           element={
-            <ProtectedRoute onOpenAuthModal={() => setIsAuthModalOpen(true)}>
+            <ProtectedRoute onOpenAuthModal={openAuthModal}>
               <MainLayout {...sharedHeaderProps}>
                 <ProfilePage />
               </MainLayout>
@@ -405,7 +386,7 @@ export default function App() {
         <Route
           path="/instructor"
           element={
-            <ProtectedRoute portal="instructor" onOpenAuthModal={() => setIsAuthModalOpen(true)}>
+            <ProtectedRoute portal="instructor" onOpenAuthModal={openAuthModal}>
               <InstructorLayout {...sharedHeaderProps}>
                 <InstructorCourseManager
                   onSelectCourse={(course) => navigate(`/instructor/courses/${course.id}`)}
@@ -419,9 +400,9 @@ export default function App() {
         <Route
           path="/instructor/courses/:courseId"
           element={
-            <ProtectedRoute portal="instructor" onOpenAuthModal={() => setIsAuthModalOpen(true)}>
+            <ProtectedRoute portal="instructor" onOpenAuthModal={openAuthModal}>
               <InstructorLayout {...sharedHeaderProps}>
-                <InstructorStudioWrapper ensureCourseDetail={ensureCourseDetail} />
+                <InstructorStudioWrapper ensureCourseDetail={courseApi.getCourseById} />
               </InstructorLayout>
             </ProtectedRoute>
           }
@@ -430,7 +411,7 @@ export default function App() {
         <Route
           path="/admin"
           element={
-            <ProtectedRoute portal="admin" onOpenAuthModal={() => setIsAuthModalOpen(true)}>
+            <ProtectedRoute portal="admin" onOpenAuthModal={openAuthModal}>
               <AdminLayout {...sharedHeaderProps} onBackToLearner={() => navigate('/')}>
                 <AdminPortal
                   onPreviewCourse={(course) => navigate(`/learn/${course.id}?preview=true`)}

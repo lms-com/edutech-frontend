@@ -25,20 +25,18 @@ const PaymentResultView = lazy(() =>
 
 /** Wrapper chi tiết khóa học: /courses/:courseId */
 export function CourseDetailWrapper({
-  courseCache,
   myEnrollments,
   ensureCourseDetail,
   onEnrollFreeCourse,
 }: {
-  courseCache: Record<string, Course>;
   myEnrollments: EnrollmentDto[];
-  ensureCourseDetail: (c: Course | string) => Promise<Course>;
+  ensureCourseDetail: (courseId: string) => Promise<Course>;
   onEnrollFreeCourse: (c: Course) => Promise<void>;
 }) {
   const { courseId } = useParams<{ courseId: string }>();
   const navigate = useNavigate();
-  const [course, setCourse] = useState<Course | null>(courseCache[courseId || ''] || null);
-  const [loading, setLoading] = useState(!course);
+  const [course, setCourse] = useState<Course | null>(null);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -127,7 +125,7 @@ export function LearningRoomWrapper({
   setShowCertificateModal,
   handleOpenPublicVerify,
 }: {
-  ensureCourseDetail: (c: Course | string) => Promise<Course>;
+  ensureCourseDetail: (courseId: string) => Promise<Course>;
   pollEnrollmentActive: (id: string) => Promise<EnrollmentDto | null>;
   setMyEnrollments: React.Dispatch<React.SetStateAction<EnrollmentDto[]>>;
   isAuthenticated: boolean;
@@ -166,6 +164,7 @@ export function LearningRoomWrapper({
         let currentEnrollment: EnrollmentDto | null = null;
         if (!isPreview) {
           currentEnrollment = await pollEnrollmentActive(courseId);
+          if (cancelled) return;
           if (!currentEnrollment || currentEnrollment.status?.toUpperCase() !== 'ACTIVE') {
             setError('Khóa học chưa được kích hoạt. Hãy hoàn tất thanh toán và kiểm tra lại.');
             setLoading(false);
@@ -177,6 +176,7 @@ export function LearningRoomWrapper({
           }
         }
 
+        if (isPreview) setEnrollment(null);
         const fullCourse = await ensureCourseDetail(courseId);
         if (!cancelled) {
           setCourse(fullCourse);
@@ -328,7 +328,7 @@ export function PaymentResultWrapper() {
 export function InstructorStudioWrapper({
   ensureCourseDetail,
 }: {
-  ensureCourseDetail: (c: Course | string) => Promise<Course>;
+  ensureCourseDetail: (courseId: string) => Promise<Course>;
 }) {
   const { courseId } = useParams<{ courseId: string }>();
   const navigate = useNavigate();

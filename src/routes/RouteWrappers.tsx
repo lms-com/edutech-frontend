@@ -1,14 +1,11 @@
 import React, { useState, useEffect, lazy } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Loader2, AlertCircle } from 'lucide-react';
-import type { Course, Certificate, NotificationItem, VNPayPaymentResult } from '../types';
+import type { Course, Certificate, OrderSummary } from '../types';
 import { LearningLayout } from '../layouts/LearningLayout';
 import { CourseDetail } from '../components/catalog/CourseDetail';
-import courseApi from '../api/courseApi';
 import orderApi from '../api/orderApi';
-import enrollmentApi, { type EnrollmentDto } from '../api/enrollmentApi';
-import { parseVNPayCallback, cleanUrlQueryParams } from '../utils/vnpayHelper';
-import { getPendingPurchase, clearPendingPurchase } from '../utils/pendingPurchase';
+import type { EnrollmentDto } from '../api/enrollmentApi';
 
 const LearningRoom = lazy(() =>
   import('../components/learning/LearningRoom').then(m => ({ default: m.LearningRoom })),
@@ -266,169 +263,65 @@ export function LearningRoomWrapper({
 }
 
 /** Wrapper trang kết quả thanh toán VNPay: /payment/result */
-export function PaymentResultWrapper({
-  coursesList,
-  loadMyEnrollments,
-  loadNotifications,
-  pushNotificationToast,
-}: {
-  coursesList: Course[];
-  loadMyEnrollments: () => Promise<void>;
-  loadNotifications: () => Promise<void>;
-  pushNotificationToast: (n: NotificationItem) => void;
-}) {
-  const location = useLocation();
+export function PaymentResultWrapper() {
+  const { search } = useLocation();
   const navigate = useNavigate();
-
-  const [paymentResult, setPaymentResult] = useState<VNPayPaymentResult | null>(() =>
-    parseVNPayCallback(location.search),
-  );
-  const [resolvedCourse, setResolvedCourse] = useState<Course | null>(null);
-  const [resolvedCourseId, setResolvedCourseId] = useState<string>(() => getPendingPurchase() || '');
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const reference = new URLSearchParams(search).get('vnp_TxnRef') ?? '';
+  const orderId = reference.replace(/_\d+$/, '');
+  const [order, setOrder] = useState<OrderSummary | null>(null);
+  const [notice, setNotice] = useState('');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    const res = parseVNPayCallback(location.search);
-    if (res) {
-      setPaymentResult(res);
-      cleanUrlQueryParams();
-
-      if (res.isSuccess) {
-        void loadMyEnrollments();
-        void loadNotifications();
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    let polls = 0;
+    setOrder(null);
+    setNotice('');
+    async function refresh() {
+      try {
+        const current = await orderApi.getOrderDetail(orderId);
+        if (!active) return;
+        setOrder(current);
+        if (current.status === 'PENDING' && ++polls < 6) timer = setTimeout(refresh, 1500);
+      } catch {
+        if (active) setNotice('Chưa tải được đơn hàng. Vui lòng kiểm tra lại hoặc mở lịch sử đơn hàng.');
       }
-
-      pushNotificationToast({
-        id: `pay_${Date.now()}`,
-        title: res.isSuccess ? 'Thanh toán thành công' : 'Thanh toán không thành công',
-        message: res.message,
-        type: 'PAYMENT',
-        timestamp: 'Vừa xong',
-        isRead: false,
-      });
     }
-  }, [location.search, loadMyEnrollments, loadNotifications, pushNotificationToast]);
+    if (orderId) void refresh();
+    return () => { active = false; clearTimeout(timer); };
+  }, [orderId, attempt]);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    const resolveCourse = async () => {
-      let targetId = resolvedCourseId || getPendingPurchase() || '';
-
-      if (!targetId) {
-        try {
-          const myEnr = await enrollmentApi.getMyEnrollments();
-          if (myEnr.items && myEnr.items.length > 0) {
-            const active = myEnr.items.find(e => e.status?.toUpperCase() === 'ACTIVE') || myEnr.items[0];
-            if (active) targetId = active.courseId;
-          }
-        } catch (e) {
-          console.warn('Lỗi kiểm tra enrollments:', e);
-        }
-      }
-
-      if (!targetId && paymentResult?.orderId) {
-        try {
-          const rawOrderId = paymentResult.orderId.split('_')[0];
-          const order = await orderApi.getOrderDetail(rawOrderId);
-          if (order?.items?.[0]?.courseId) {
-            targetId = order.items[0].courseId;
-          }
-        } catch (e) {
-          console.warn('Lỗi kiểm tra đơn hàng từ orderApi:', e);
-        }
-      }
-
-      if (targetId && !cancelled) {
-        setResolvedCourseId(targetId);
-        const fromList = coursesList.find(c => c.id === targetId);
-        if (fromList) {
-          setResolvedCourse(fromList);
-        } else {
-          try {
-            const fetched = await courseApi.getCourseById(targetId);
-            if (!cancelled) setResolvedCourse(fetched);
-          } catch (err) {
-            console.warn('Không tải được chi tiết khóa học:', err);
-          }
-        }
-      }
+  const verified = order?.id === orderId ? order : null;
+  const result = React.useMemo(() => {
+    if (!verified || !['PAID', 'CANCELLED'].includes(verified.status)) return null;
+    const paid = verified.status === 'PAID';
+    return {
+      isSuccess: paid, responseCode: paid ? '00' : '24', orderId: verified.id,
+      amount: verified.totalPrice, transactionNo: verified.transactionNo, payDate: verified.paidAt,
+      message: paid ? 'EduTech đã xác nhận thanh toán đơn hàng.' : 'Đơn hàng đã bị hủy.',
     };
+  }, [verified]);
 
-    void resolveCourse();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [paymentResult?.orderId, coursesList, resolvedCourseId]);
-
-  const handleStartLearning = async (overrideId?: string) => {
-    setErrorMessage(null);
-    try {
-      let id = overrideId || resolvedCourseId || resolvedCourse?.id || getPendingPurchase();
-
-      if (!id) {
-        try {
-          const myEnr = await enrollmentApi.getMyEnrollments();
-          if (myEnr.items && myEnr.items.length > 0) {
-            const active = myEnr.items.find(e => e.status?.toUpperCase() === 'ACTIVE') || myEnr.items[0];
-            if (active) id = active.courseId;
-          }
-        } catch {}
-      }
-
-      if (!id && paymentResult?.orderId) {
-        try {
-          const rawOrderId = paymentResult.orderId.split('_')[0];
-          const order = await orderApi.getOrderDetail(rawOrderId);
-          if (order?.items?.[0]?.courseId) id = order.items[0].courseId;
-        } catch {}
-      }
-
-      if (!id) {
-        setErrorMessage('Không xác định được khóa học. Đang chuyển về Trang chủ...');
-        setTimeout(() => navigate('/'), 1500);
-        return;
-      }
-
-      clearPendingPurchase();
-      navigate(`/learn/${id}`);
-    } catch (err: any) {
-      setErrorMessage(err?.message || 'Có lỗi khi vào phòng học.');
-    }
-  };
-
-  if (!paymentResult) {
-    return (
-      <div className="max-w-md mx-auto my-24 p-6 bg-slate-50 border border-slate-200 rounded-2xl text-center space-y-3">
-        <p className="text-sm text-slate-600">Không có dữ liệu giao dịch cần hiển thị.</p>
-        <button
-          onClick={() => navigate('/')}
-          className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold hover:bg-emerald-500 transition cursor-pointer"
-        >
-          Về Trang Chủ
-        </button>
-      </div>
+  if (!verified || !result) {
+    const status = verified?.status;
+    const message = !orderId ? 'Thiếu mã đơn hàng.' : notice || (
+      status === 'REFUNDED' ? 'Đơn hàng đã hoàn tiền.' :
+      status === 'REFUND_REQUESTED' ? 'Đơn hàng đang được xét hoàn tiền.' :
+      status === 'DELETED' ? 'Đơn hàng đã bị xóa.' : 'Đang chờ EduTech xác nhận đơn hàng.'
     );
+    return <section className="max-w-md mx-auto my-24 p-6 text-center space-y-4">
+      <p role="status">{message}</p>
+      {orderId && <button onClick={() => setAttempt(n => n + 1)}>Kiểm tra lại</button>}
+      <button className="block mx-auto underline" onClick={() => navigate('/orders')}>Lịch sử đơn hàng</button>
+    </section>;
   }
 
-  return (
-    <PaymentResultView
-      result={paymentResult}
-      courseTitle={resolvedCourse?.title || 'Khóa học của bạn'}
-      courseId={resolvedCourseId}
-      onStartLearning={(cId) => void handleStartLearning(cId)}
-      accessError={errorMessage}
-      onRetry={() => {
-        clearPendingPurchase();
-        navigate(resolvedCourseId ? `/courses/${resolvedCourseId}` : '/');
-      }}
-      onBackHome={() => {
-        clearPendingPurchase();
-        navigate('/');
-      }}
-    />
-  );
+  const item = verified.items.length === 1 ? verified.items[0] : undefined;
+  return <PaymentResultView result={result} courseTitle={item?.courseName} courseId={item?.courseId}
+    onStartLearning={() => navigate(item?.courseId ? `/learn/${item.courseId}` : '/my-learning')}
+    onRetry={() => navigate(item?.courseId ? `/courses/${item.courseId}` : '/orders')}
+    onBackHome={() => navigate('/')} />;
 }
 
 /** Wrapper Studio Giảng viên: /instructor/courses/:courseId */

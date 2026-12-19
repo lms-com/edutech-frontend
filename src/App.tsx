@@ -360,12 +360,7 @@ export default function App() {
           path="/payment/result"
           element={
             <MainLayout {...sharedHeaderProps}>
-              <PaymentResultWrapper
-                coursesList={coursesList}
-                loadMyEnrollments={loadMyEnrollments}
-                loadNotifications={loadNotifications}
-                pushNotificationToast={pushNotificationToast}
-              />
+              <PaymentResultWrapper />
             </MainLayout>
           }
         />

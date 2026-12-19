@@ -36,6 +36,27 @@ export const PaymentResultView: React.FC<PaymentResultViewProps> = ({
   onBackHome,
 }) => {
   useEffect(() => {
+    // Thông báo cho Tab chính (nếu trang này được mở ở tab con / popup)
+    if (result) {
+      try {
+        if (window.opener && !window.opener.closed) {
+          window.opener.postMessage({ type: 'VNPAY_PAYMENT_COMPLETED', result }, window.location.origin);
+        }
+        if (typeof BroadcastChannel !== 'undefined') {
+          const bc = new BroadcastChannel('edutech_payment');
+          bc.postMessage({ type: 'VNPAY_PAYMENT_COMPLETED', result });
+          setTimeout(() => {
+            try {
+              bc.close();
+            } catch {
+              // ignore
+            }
+          }, 1000);
+        }
+      } catch (e) {
+        console.warn('Không thể gửi postMessage sang tab gốc:', e);
+      }
+    }
     if (result.isSuccess) {
       // Bắn pháo hoa chào mừng học viên đăng ký thành công
       try {
@@ -68,27 +89,6 @@ export const PaymentResultView: React.FC<PaymentResultViewProps> = ({
       }
     }
 
-    // Thông báo cho Tab chính (nếu trang này được mở ở tab con / popup)
-    if (result) {
-      try {
-        if (window.opener && !window.opener.closed) {
-          window.opener.postMessage({ type: 'VNPAY_PAYMENT_COMPLETED', result }, '*');
-        }
-        if (typeof BroadcastChannel !== 'undefined') {
-          const bc = new BroadcastChannel('edutech_payment');
-          bc.postMessage({ type: 'VNPAY_PAYMENT_COMPLETED', result });
-          setTimeout(() => {
-            try {
-              bc.close();
-            } catch {
-              // ignore
-            }
-          }, 1000);
-        }
-      } catch (e) {
-        console.warn('Không thể gửi postMessage sang tab gốc:', e);
-      }
-    }
   }, [result]);
 
   const formatVND = (num?: number) => {
@@ -96,16 +96,7 @@ export const PaymentResultView: React.FC<PaymentResultViewProps> = ({
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(num);
   };
 
-  const formatPayDate = (payDateStr?: string) => {
-    if (!payDateStr || payDateStr.length < 14) return 'Vừa xong';
-    const year = payDateStr.substring(0, 4);
-    const month = payDateStr.substring(4, 6);
-    const day = payDateStr.substring(6, 8);
-    const hour = payDateStr.substring(8, 10);
-    const minute = payDateStr.substring(10, 12);
-    const second = payDateStr.substring(12, 14);
-    return `${hour}:${minute}:${second} - ${day}/${month}/${year}`;
-  };
+
 
   return (
     <div className="max-w-2xl mx-auto py-8 px-4 sm:px-6">
@@ -212,7 +203,7 @@ export const PaymentResultView: React.FC<PaymentResultViewProps> = ({
                 <Clock className="w-3.5 h-3.5 text-slate-400" />
                 Thời gian thực hiện:
               </span>
-              <span className="text-xs font-medium text-slate-600">{formatPayDate(result.payDate)}</span>
+              <span className="text-xs font-medium text-slate-600">{result.payDate || 'Chưa có thông tin'}</span>
             </div>
 
             {result.orderInfo && (

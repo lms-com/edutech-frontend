@@ -204,8 +204,9 @@ export default function App() {
   const activeCertificate = certificates[0] ?? null;
   const certificateToShow = certificateForPreview ?? activeCertificate;
 
-  const handleOpenCertificate = async (courseId?: string) => {
+  const handleOpenCertificate = async (courseId?: string, certificateId?: string) => {
     const select = (list: Certificate[]) =>
+      certificateId ? list.find(item => item.id === certificateId) :
       courseId ? list.find(item => item.courseId === courseId) : list[0];
     const selected = select(certificates) ?? (isAuthenticated ? select(await loadCertificates()) : undefined);
     if (!selected) {
@@ -228,7 +229,8 @@ export default function App() {
 
   const handleSelectNotification = (item: NotificationItem) => {
     if (item.type === 'CERTIFICATE' || item.type === 'COURSE_COMPLETED') {
-      void handleOpenCertificate();
+      if (item.link) void handleOpenCertificate(undefined, item.link);
+      else navigate('/my-learning');
     } else if (item.type === 'ORDER_COMPLETED') {
       setShowOrderHistoryModal(true);
     } else if (
@@ -314,10 +316,6 @@ export default function App() {
               isAuthenticated={isAuthenticated}
               onOpenAuthModal={openAuthModal}
               onOpenCertificate={handleOpenCertificate}
-              showCertificateModal={showCertificateModal}
-              certificateToShow={certificateToShow}
-              setShowCertificateModal={setShowCertificateModal}
-              handleOpenPublicVerify={handleOpenPublicVerify}
             />
           }
         />
@@ -331,10 +329,6 @@ export default function App() {
               isAuthenticated={isAuthenticated}
               onOpenAuthModal={openAuthModal}
               onOpenCertificate={handleOpenCertificate}
-              showCertificateModal={showCertificateModal}
-              certificateToShow={certificateToShow}
-              setShowCertificateModal={setShowCertificateModal}
-              handleOpenPublicVerify={handleOpenPublicVerify}
             />
           }
         />
@@ -428,9 +422,6 @@ export default function App() {
             <PublicVerifyWrapper
               setCertificateForPreview={setCertificateForPreview}
               setShowCertificateModal={setShowCertificateModal}
-              showCertificateModal={showCertificateModal}
-              certificateToShow={certificateToShow}
-              handleOpenPublicVerify={handleOpenPublicVerify}
             />
           }
         />
@@ -440,9 +431,6 @@ export default function App() {
             <PublicVerifyWrapper
               setCertificateForPreview={setCertificateForPreview}
               setShowCertificateModal={setShowCertificateModal}
-              showCertificateModal={showCertificateModal}
-              certificateToShow={certificateToShow}
-              handleOpenPublicVerify={handleOpenPublicVerify}
             />
           }
         />
@@ -452,9 +440,6 @@ export default function App() {
             <PublicVerifyWrapper
               setCertificateForPreview={setCertificateForPreview}
               setShowCertificateModal={setShowCertificateModal}
-              showCertificateModal={showCertificateModal}
-              certificateToShow={certificateToShow}
-              handleOpenPublicVerify={handleOpenPublicVerify}
             />
           }
         />

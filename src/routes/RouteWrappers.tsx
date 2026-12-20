@@ -10,9 +10,6 @@ import type { EnrollmentDto } from '../api/enrollmentApi';
 const LearningRoom = lazy(() =>
   import('../components/learning/LearningRoom').then(m => ({ default: m.LearningRoom })),
 );
-const CertificateView = lazy(() =>
-  import('../components/certificate/CertificateView').then(m => ({ default: m.CertificateView })),
-);
 const PublicVerifyView = lazy(() =>
   import('../components/certificate/PublicVerifyView').then(m => ({ default: m.PublicVerifyView })),
 );
@@ -120,10 +117,6 @@ export function LearningRoomWrapper({
   isAuthenticated,
   onOpenAuthModal,
   onOpenCertificate,
-  showCertificateModal,
-  certificateToShow,
-  setShowCertificateModal,
-  handleOpenPublicVerify,
 }: {
   ensureCourseDetail: (courseId: string) => Promise<Course>;
   pollEnrollmentActive: (id: string) => Promise<EnrollmentDto | null>;
@@ -131,10 +124,6 @@ export function LearningRoomWrapper({
   isAuthenticated: boolean;
   onOpenAuthModal: () => void;
   onOpenCertificate: (courseId?: string) => void;
-  showCertificateModal: boolean;
-  certificateToShow: Certificate | null;
-  setShowCertificateModal: (show: boolean) => void;
-  handleOpenPublicVerify: (hash?: string) => void;
 }) {
   const { courseId, lessonId } = useParams<{ courseId: string; lessonId?: string }>();
   const [searchParams] = useSearchParams();
@@ -251,13 +240,6 @@ export function LearningRoomWrapper({
         onOpenCertificate={() => onOpenCertificate(courseId)}
       />
 
-      {showCertificateModal && certificateToShow && (
-        <CertificateView
-          certificate={certificateToShow}
-          onClose={() => setShowCertificateModal(false)}
-          onOpenPublicVerify={handleOpenPublicVerify}
-        />
-      )}
     </LearningLayout>
   );
 }
@@ -395,15 +377,9 @@ export function InstructorStudioWrapper({
 export function PublicVerifyWrapper({
   setCertificateForPreview,
   setShowCertificateModal,
-  showCertificateModal,
-  certificateToShow,
-  handleOpenPublicVerify,
 }: {
   setCertificateForPreview: (c: Certificate | null) => void;
   setShowCertificateModal: (show: boolean) => void;
-  showCertificateModal: boolean;
-  certificateToShow: Certificate | null;
-  handleOpenPublicVerify: (hash?: string) => void;
 }) {
   const { hash } = useParams<{ hash: string }>();
   const navigate = useNavigate();
@@ -418,13 +394,6 @@ export function PublicVerifyWrapper({
           setShowCertificateModal(true);
         }}
       />
-      {showCertificateModal && certificateToShow && (
-        <CertificateView
-          certificate={certificateToShow}
-          onClose={() => setShowCertificateModal(false)}
-          onOpenPublicVerify={handleOpenPublicVerify}
-        />
-      )}
     </>
   );
 }

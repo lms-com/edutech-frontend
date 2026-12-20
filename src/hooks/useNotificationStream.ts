@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import type { NotificationItem } from '../types';
 import notificationApi from '../api/notificationApi';
+import { mapNotification } from '../api/mappers/notificationMapper';
 
 /**
  * Hook quản lý danh sách thông báo, toast realtime và luồng SSE của người dùng.
@@ -47,15 +48,13 @@ export function useNotificationStream(userId: string | undefined, isAuthenticate
       try {
         const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
         if (!data?.title) return;
-        const newNotif: NotificationItem = {
+        const newNotif = mapNotification({
+          ...data,
           id: data.id ?? `sse_${Date.now()}`,
-          title: data.title,
-          message: data.content ?? data.message ?? '',
-          type: data.type ?? '',
-          timestamp: 'Vừa xong',
-          isRead: false,
-        };
-        setNotifications(prev => [newNotif, ...prev]);
+          content: data.content ?? data.message,
+          createdAt: data.createdAt ?? new Date().toISOString(),
+        });
+        setNotifications(prev => [newNotif, ...prev.filter(item => item.id !== newNotif.id)]);
         setActiveNotificationToast(newNotif);
       } catch {
         // Bỏ qua nếu payload SSE không phải JSON hợp lệ
